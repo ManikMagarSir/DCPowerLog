@@ -1,0 +1,311 @@
+{
+  "id": "main-dc-rev-05",
+  "revision": "REV. 05",
+  "title": "Main Data Center – Daily Inspection Checklist with Level 1 Troubleshooting",
+  "subtitle": "Electrical supply, generator selection and standby generation",
+  "footer": "Controlled site record | Main DC Rev. 01",
+  "dangerNotice": "DANGER — HIGH-RISK ELECTRICAL SWITCHING: Do not operate the 1600 A ACB, any 1200 A MCCB, automatic ATS controls, manual changeover, generator selector, UPS breakers or downstream MCBs (including opening, closing, resetting or changing mode) without prior explicit authorization from the Electrical Head. Visual checks only until authorized. This applies to routine work, generator rotation, faults and emergencies. Only trained personnel may perform approved switching.",
+  "sections": [
+    {
+      "id": "s1",
+      "group": "Electrical supply, generator selection and standby generation",
+      "number": "1",
+      "title": "Utility supply & main electrical distribution",
+      "kind": "checklist",
+      "items": [
+        { "id": "s1.1", "text": "500 kVA transformer – displayed voltage, load, temperature / abnormal indications" },
+        { "id": "s1.2", "text": "Tap changer AVR – input / output voltage, operating status, alarms and abnormal indications" },
+        { "id": "s1.3", "text": "1600 A ACB – visible condition, status indication, trip / alarm flags; visual check only" },
+        { "id": "s1.4", "text": "Utility feeder MCCB – 1200 A branch to automatic ATS; status and visible condition only" },
+        { "id": "s1.5", "text": "Utility feeder MCCB – 1200 A branch to manual changeover; status and visible condition only" },
+        { "id": "s1.6", "text": "Automatic ATS – selected source, Auto mode, status indication and alarms; default operating path" },
+        { "id": "s1.7", "text": "Manual changeover – selected position / interlock indication; emergency alternate path; visual check only" },
+        { "id": "s1.8", "text": "Common outgoing 1200 A MCCB – status and visible condition at termination before DC feeder" },
+        { "id": "s1.9", "text": "Generator selector – selected generator and position before supply is fed to ATS / manual changeover" },
+        { "id": "s1.10", "text": "Main electrical panels and cable route – abnormal heat, smell, sound, damage, water ingress and access" }
+      ]
+    },
+    {
+      "id": "s2",
+      "group": "Electrical supply, generator selection and standby generation",
+      "number": "2",
+      "title": "Standby generators – 2 × 320 kVA",
+      "kind": "checklist",
+      "items": [
+        { "id": "s2.1", "text": "DG-A – 320 kVA generator: controller mode, availability, warnings and faults" },
+        { "id": "s2.2", "text": "DG-A – fuel level (litres or %); arrange refill if below site minimum" },
+        { "id": "s2.3", "text": "DG-A – coolant level (cold engine), oil level and visible leaks" },
+        { "id": "s2.4", "text": "DG-A – battery / charger indication and coolant / oil alarms" },
+        { "id": "s2.5", "text": "DG-A – hour meter; record running hours and operation" },
+        { "id": "s2.6", "text": "DG-B – 320 kVA generator: controller mode, availability, warnings and faults" },
+        { "id": "s2.7", "text": "DG-B – fuel level (litres or %); arrange refill if below site minimum" },
+        { "id": "s2.8", "text": "DG-B – coolant level (cold engine), oil level and visible leaks" },
+        { "id": "s2.9", "text": "DG-B – battery / charger indication and coolant / oil alarms" },
+        { "id": "s2.10", "text": "DG-B – hour meter; record running hours and operation" },
+        { "id": "s2.11", "text": "Generator room – ventilation, exhaust area, fuel/oil leakage, housekeeping and access" },
+        { "id": "s2.12", "text": "Record generator running hours and fuel level; note any test run or actual operation" }
+      ]
+    },
+    {
+      "id": "s2a",
+      "group": "Generator fuel, selection & rotation",
+      "number": "2A",
+      "title": "Diesel storage tank",
+      "kind": "checklist",
+      "items": [
+        { "id": "s2a.1", "text": "Record tank fuel level (litres or %); compare with approved minimum reserve and arrange refill if low." },
+        { "id": "s2a.2", "text": "Record fuel received / transferred, stock balance and refill request; keep area clear of ignition sources." }
+      ]
+    },
+    {
+      "id": "s2b",
+      "group": "Generator fuel, selection & rotation",
+      "number": "2B",
+      "title": "Generator selection & 15-day rotation",
+      "kind": "checklist",
+      "note": "Never parallel generators. All changeovers require prior explicit Electrical Head authorization and approved switching SOP/interlocks.",
+      "fields": [
+        { "id": "2b.selectedDg", "label": "Selected DG", "kind": "select", "options": ["DG-A", "DG-B"], "required": true },
+        { "id": "2b.lastRotationDate", "label": "Last rotation date", "kind": "date", "required": true },
+        { "id": "2b.nextDueDate", "label": "Next due date", "kind": "date", "required": true },
+        { "id": "2b.rotationAuthorization", "label": "Reason / authorization", "kind": "text", "required": false, "placeholder": "Authorization reference or reason" }
+      ],
+      "items": [
+        { "id": "s2b.1", "text": "Verify generator selector position and selected generator (DG-A / DG-B); confirm only one generator is selected." },
+        { "id": "s2b.2", "text": "Confirm non-selected generator is available and ready; check alarms and controller indications on both units." },
+        { "id": "s2b.3", "text": "Verify selected generator supply path to ATS / manual changeover; visual checks only." },
+        { "id": "s2b.4", "text": "Check rotation due date; obtain Electrical Head authorization before changing generator selection." },
+        { "id": "s2b.5", "text": "If selected DG fails, notify the Electrical Head / Operation Head immediately; do not change selector or transfer supply without approval." },
+        { "id": "s2b.6", "text": "After authorized transfer, verify selected DG, voltage, frequency and load supply; record outcome." }
+      ]
+    },
+    {
+      "id": "s2c",
+      "group": "Generator service & UPS",
+      "number": "2C",
+      "title": "Generator servicing verification",
+      "kind": "checklist",
+      "items": [
+        { "id": "s2c.1", "text": "DG-A – confirm last service date / hours and next due date / hours." },
+        { "id": "s2c.2", "text": "DG-B – confirm last service date / hours and next due date / hours." },
+        { "id": "s2c.3", "text": "Arrange authorized servicing when due or overdue; verify completion and record job reference." }
+      ],
+      "tables": [
+        {
+          "id": "2c.service",
+          "columns": ["Unit", "Last service date / hours", "Next due date / hours", "Completion / job ref."],
+          "rows": [
+            {
+              "id": "DG-A",
+              "label": "DG-A",
+              "cells": [
+                { "id": "2c.DG-A.last", "label": "Last service date / hours", "kind": "text", "required": true },
+                { "id": "2c.DG-A.next", "label": "Next due date / hours", "kind": "text", "required": true },
+                { "id": "2c.DG-A.ref", "label": "Completion / job ref.", "kind": "text", "required": false }
+              ]
+            },
+            {
+              "id": "DG-B",
+              "label": "DG-B",
+              "cells": [
+                { "id": "2c.DG-B.last", "label": "Last service date / hours", "kind": "text", "required": true },
+                { "id": "2c.DG-B.next", "label": "Next due date / hours", "kind": "text", "required": true },
+                { "id": "2c.DG-B.ref", "label": "Completion / job ref.", "kind": "text", "required": false }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "group": "Generator service & UPS",
+      "number": "3",
+      "title": "UPS system and incoming supply distribution",
+      "kind": "checklist",
+      "note": "Distribution path: UPS A output → Sub UPS DB A → MCB DB A and MCB DB D → assigned rack circuits / PDU A. UPS B output → Sub UPS DB B → MCB DB B → assigned rack circuits / PDU B. PDU A is on the left side of the racks; PDU B is on the right side. Confirm actual feeder labels at site.",
+      "items": [
+        { "id": "s3.1", "text": "Sub DB A – incoming supply status and visible condition; supplies UPS A and AC DB A" },
+        { "id": "s3.2", "text": "Sub DB B – incoming supply status and visible condition; supplies UPS B and AC DB B" },
+        { "id": "s3.3", "text": "UPS A – operating mode, input / output voltage and frequency, load and active alarms" },
+        { "id": "s3.4", "text": "UPS B – operating mode, input / output voltage and frequency, load and active alarms" },
+        { "id": "s3.5", "text": "UPS A battery bank – displayed condition, battery status, visible swelling / leakage / abnormal smell" },
+        { "id": "s3.6", "text": "UPS B battery bank – displayed condition, battery status, visible swelling / leakage / abnormal smell" },
+        { "id": "s3.7", "text": "AC DB A / AC DB B – incoming supply indication, breaker status and visible abnormalities (visual only)" },
+        { "id": "s3.8", "text": "UPS room / electrical room – temperature, ventilation, cleanliness and water ingress" }
+      ]
+    },
+    {
+      "id": "s4",
+      "group": "Generator service & UPS",
+      "number": "4",
+      "title": "UPS output distribution & rack power",
+      "kind": "checklist",
+      "items": [
+        { "id": "s4.1", "text": "UPS A output – Sub UPS DB A: incoming supply, meter readings, alarms and visible condition" },
+        { "id": "s4.2", "text": "Sub UPS DB A – outgoing feeders to MCB DB A and MCB DB D; status and load indication" },
+        { "id": "s4.3", "text": "UPS B output – Sub UPS DB B: incoming supply, meter readings, alarms and visible condition" },
+        { "id": "s4.4", "text": "Sub UPS DB B – outgoing feeder to MCB DB B; status and load indication" },
+        { "id": "s4.5", "text": "MCB DB A – outgoing rack circuits / PDU A supply; breaker status and load indication (visual only)" },
+        { "id": "s4.6", "text": "MCB DB D – outgoing rack circuits / PDU A supply, where assigned; verify circuit labels and load" },
+        { "id": "s4.7", "text": "MCB DB B – outgoing rack circuits / PDU B supply; breaker status and load indication (visual only)" },
+        { "id": "s4.8", "text": "Rack PDU A – LEFT side: power indicators, load / alarms and visible cable condition" },
+        { "id": "s4.9", "text": "Rack PDU B – RIGHT side: power indicators, load / alarms and visible cable condition" },
+        { "id": "s4.10", "text": "Check for overloaded circuits, abnormal heat or damaged cables; do not touch exposed / live parts" }
+      ]
+    },
+    {
+      "id": "s5",
+      "group": "Cooling, water & earthing",
+      "number": "5",
+      "title": "Water-cooled AC & environmental monitoring",
+      "kind": "checklist",
+      "items": [
+        { "id": "s5.1", "text": "Precision AC units – running / standby status, setpoint and active alarms" },
+        { "id": "s5.2", "text": "Room temperature and relative humidity – record readings" },
+        { "id": "s5.3", "text": "Airflow paths – no blocked vents or obstructions" },
+        { "id": "s5.4", "text": "Water leakage / condensation – floor, ceiling and under AC units" },
+        { "id": "s5.5", "text": "Cooling equipment room – cleanliness and ventilation" },
+        { "id": "s5.6", "text": "AC water filter / strainer – check blockage, dirt and pressure drop if indicated; arrange cleaning or replacement" },
+        { "id": "s5.7", "text": "AC output water plate – inspect for scaling, dirt, blockage or leakage; arrange cleaning as required" },
+        { "id": "s5.8", "text": "AC air filters – inspect for dust, clogging or damage; replace dirty or damaged filters per SOP" },
+        { "id": "s5.9", "text": "AC outlet / return water flow – verify continuous flow and compare with approved operating range; record flow if metered" },
+        { "id": "s5.10", "text": "Cooling water pumps – running / standby status, alarms, leaks and abnormal noise" }
+      ]
+    },
+    {
+      "id": "s5a",
+      "group": "Cooling, water & earthing",
+      "number": "5A",
+      "title": "Underground & overhead water tanks",
+      "kind": "checklist",
+      "items": [
+        { "id": "s5a.1", "text": "Underground tank – water level, visible cleanliness, sediment, algae or contamination; check cover and leakage" },
+        { "id": "s5a.2", "text": "Overhead tank – water level, visible cleanliness, sediment, algae or contamination; check cover and leakage" },
+        { "id": "s5a.3", "text": "Confirm clean water supply to AC; check supply continuity and visible pipe / valve condition. Escalate contamination." }
+      ]
+    },
+    {
+      "id": "s5b",
+      "group": "Cooling, water & earthing",
+      "number": "5B",
+      "title": "Earthing system",
+      "kind": "checklist",
+      "items": [
+        { "id": "s5b.1", "text": "Earth pits – inspect accessible pit condition, cover and soil moisture; record pit IDs and dry pits" },
+        { "id": "s5b.2", "text": "Water dry pits only where permitted by earthing design and site SOP; record pit IDs and action" },
+        { "id": "s5b.3", "text": "Visible earth conductors / connections – corrosion, damage or looseness (visual only); report defects" }
+      ]
+    },
+    {
+      "id": "s6",
+      "group": "Fire protection & daily readings",
+      "number": "6",
+      "title": "NOVEC / clean-agent fire suppression",
+      "kind": "checklist",
+      "items": [
+        { "id": "s6.1", "text": "Fire suppression control panel – normal status, fault and supervisory indications" },
+        { "id": "s6.2", "text": "Agent cylinder pressure gauge / weight indicator – within manufacturer-marked range (visual check only)" },
+        { "id": "s6.3", "text": "Manual release and abort stations – accessible, clearly labelled and unobstructed" },
+        { "id": "s6.4", "text": "Discharge nozzles and pipework – visible condition and no obstruction" },
+        { "id": "s6.5", "text": "Room doors, warning signs and pressure-relief vent – unobstructed / normal condition" },
+        { "id": "s6.6", "text": "Fire detection devices and alarm sounders – no fault indication; do not initiate a discharge test" },
+        { "id": "s6.7", "text": "Record any isolation, maintenance or fault; immediately notify the responsible fire-system technician" }
+      ]
+    },
+    {
+      "id": "s7",
+      "group": "Fire protection & daily readings",
+      "number": "7",
+      "title": "Physical security & housekeeping",
+      "kind": "checklist",
+      "items": [
+        { "id": "s7.1", "text": "Access control, door locks and CCTV – normal status" },
+        { "id": "s7.2", "text": "DC floor and electrical rooms – clean, dry and free of unnecessary storage" },
+        { "id": "s7.3", "text": "No combustible materials or water stored near electrical equipment" },
+        { "id": "s7.4", "text": "Emergency exits and access routes – clear and accessible" }
+      ]
+    },
+    {
+      "id": "s8",
+      "group": "Fire protection & daily readings",
+      "number": "8",
+      "title": "Daily readings – Main Data Center",
+      "kind": "dailyReadings",
+      "items": [
+        { "id": "r1", "text": "Transformer / AVR output" },
+        { "id": "r2", "text": "DG-A fuel / running hours" },
+        { "id": "r3", "text": "DG-B fuel / running hours" },
+        { "id": "r4", "text": "UPS A load / battery status" },
+        { "id": "r5", "text": "UPS B load / battery status" },
+        { "id": "r6", "text": "Sub DB A / Sub DB B status" },
+        { "id": "r7", "text": "ATS source / mode" },
+        { "id": "r8", "text": "Generator selector position" },
+        { "id": "r9", "text": "AC DB A / AC DB B status" },
+        { "id": "r10", "text": "Sub UPS DB A / B status" },
+        { "id": "r11", "text": "MCB DB A / B / D load" },
+        { "id": "r12", "text": "PDU A (left) / PDU B (right)" },
+        { "id": "r13", "text": "DC temperature" },
+        { "id": "r14", "text": "Relative humidity" },
+        { "id": "r15", "text": "Fire panel status" },
+        { "id": "r16", "text": "Diesel storage tank level" }
+      ]
+    },
+    {
+      "id": "s9",
+      "group": "Troubleshooting reference",
+      "number": "9",
+      "title": "Level 1 troubleshooting – electrical supply, generators & UPS",
+      "kind": "reference",
+      "reference": {
+        "columns": ["Fault / observation", "Level 1 action by duty staff", "Verify / escalate"],
+        "rows": [
+          ["Utility failure / ATS abnormal", "Record utility availability, transformer / AVR readings, ATS source and mode, generator selector position and UPS indications. Visual checks only.", "Immediately notify the Electrical Head / Operation Head. Automatic ATS is the normal path; do not operate manual changeover or selector without explicit authorization."],
+          ["Voltage abnormal / AVR alarm / ACB or MCCB trip", "Record displayed voltage, load, alarm / trip indication and affected supply. Do not operate or reset ACB / MCCBs.", "Escalate promptly to the Electrical Head; immediately if critical supply is affected, or heat / burning smell is observed."],
+          ["Selected DG fails to start / trips", "Record DG alarm, fuel, battery / charger status and standby DG readiness. Do not operate generator selector or transfer supply.", "Notify the Electrical Head / Operation Head immediately. Transfer only after explicit authorization and under approved switching SOP. Never parallel generators."],
+          ["Low diesel / storage tank low", "Record both DG and storage tank levels; request replenishment. Authorized fuel transfer only under approved procedure.", "Verify reserve restored; escalate if below minimum or supply threatened."],
+          ["Coolant / oil low or high temperature", "Read alarm; check levels only when stopped and cold as permitted. Arrange approved replenishment by trained staff.", "Immediately report active DG fault to the Electrical Head / Operation Head; do not run with unsafe levels or open hot cap."],
+          ["Generator rotation / selector change due", "Check rotation schedule, generator running hours and service status. Record request for authorized selector change.", "Electrical Head approval is mandatory before generator selection or any supply transfer; verify source, voltage and frequency after authorized work."],
+          ["UPS / Sub UPS DB / MCB DB / PDU alarm or overload", "Record UPS mode, load, battery runtime, affected Sub UPS DB / MCB DB / rack / PDU and room cooling. Do not reset or switch breakers.", "Escalate critical load risk, unexpected bypass or loss of redundancy immediately. No switching / reset without Electrical Head approval."]
+        ],
+        "note": "Immediate hazards: smoke, sparking, burning smell, exposed live parts or major fuel leakage — keep clear, warn others, follow emergency SOP and notify the Electrical Head / Operation Head immediately. Do not delay notification for troubleshooting."
+      }
+    },
+    {
+      "id": "s10",
+      "group": "Troubleshooting reference",
+      "number": "10",
+      "title": "Level 1 troubleshooting – cooling, water & earthing",
+      "kind": "reference",
+      "reference": {
+        "columns": ["Fault / observation", "Level 1 action by duty staff", "Verify / escalate"],
+        "rows": [
+          ["AC alarm / high room temperature", "Record unit ID, alarm, temperature and setpoint. Check standby availability, airflow and water supply indicators.", "Notify the Electrical Head / Operation Head immediately for cooling failure or critical temperature; verify temperature trend and unit status."],
+          ["Dirty air filter", "Inspect accessible filter; trained staff replace with approved spare after safe isolation.", "Verify correct fit, airflow and alarm status; escalate if unresolved."],
+          ["Water filter / output water plate dirty", "Check accessible indicators, visible fouling and flow. Arrange authorized isolated cleaning or replacement; do not dismantle pressurized equipment.", "Verify flow and absence of leakage; escalate persistent restriction."],
+          ["Low / no AC outlet water flow", "Check tank levels, pump status, visible valve position and flow indication. Do not change unknown valve positions or run pumps dry.", "Immediately notify the Electrical Head / Operation Head for loss of cooling; verify restored flow against approved limit."],
+          ["Tank low / dirty water", "Check level, cover and visible contamination from safe access. Request approved refill or cleaning; prevent contaminated supply under SOP.", "Verify clean supply and level; escalate contamination or loss of supply. No tank entry."],
+          ["Dry earth pit", "Record pit ID; water only if approved for that earthing design, using site SOP and keeping water away from electrical equipment.", "Record action; escalate damaged conductors or persistent dryness. No pit entry."],
+          ["Fire panel fault / security / housekeeping", "Record fire panel indication without reset or isolation; clear safe obstructions and report security faults.", "Immediately notify fire technician and Electrical Head / Operation Head for fire faults; follow emergency SOP for fire."]
+        ],
+        "note": "Routine actions only within staff training and written authorization. If unsafe, uncertain, unsuccessful or recurring, stop and escalate; do not repeatedly reset equipment. No breaker or changeover operation without prior Electrical Head authorization."
+      }
+    }
+  ],
+  "safetyRules": [
+    "DANGER — HIGH-RISK ELECTRICAL SWITCHING: Do not operate the 1600 A ACB, any 1200 A MCCB, automatic ATS controls, manual changeover, generator selector, UPS breakers or downstream MCBs (including opening, closing, resetting or changing mode) without prior explicit authorization from the Electrical Head. Visual checks only until authorized. This applies to routine work, generator rotation, faults and emergencies. Only trained personnel may perform approved switching.",
+    "Do not operate or test clean-agent release circuits or initiate a discharge test. Fire-system testing is for authorized personnel only.",
+    "Immediately notify the Electrical Head / Operation Head of smoke, burning smell, sparking, water ingress, abnormal heat, repeated alarms, UPS on battery, utility failure, generator fault, cooling failure or fire-system fault. Follow emergency procedures.",
+    "Do not reset, silence or acknowledge critical alarms without recording and authorized escalation. Record actual readings and attach photographs where permitted. Confirm installed clean-agent type from system documentation.",
+    "Check coolant only with engine stopped and cold; never open a hot pressurized cap. Follow approved isolation procedures for filters, water plates and generator servicing.",
+    "Do not enter tanks or earth pits. Inspect from safe access points; avoid water near electrical equipment. Earth pit watering is design-dependent and does not replace periodic earth resistance testing.",
+    "Use approved site and manufacturer limits for flow, water quality, fuel reserve and service intervals. Mark unavailable readings N/A with reason; escalate abnormalities.",
+    "Fuel handling: no smoking or ignition sources; use approved spill response and fuel transfer procedures. Do not open or enter the storage tank for routine inspection."
+  ],
+  "safetyStop": "STOP: All ACB, MCCB, ATS, manual changeover, generator selector, UPS and downstream breaker operations require prior explicit Electrical Head authorization. No routine or emergency exception.",
+  "approvalNote": "Approval before issue: Electrical Head to confirm staff permissions, equipment limits, escalation contacts and switching SOP. General training is not authorization for an individual switching operation.",
+  "escalationGuidance": [
+    "For every abnormal finding record → assess safety → perform permitted action → verify → report or hand over.",
+    "Critical faults are reported immediately, with safe checks performed in parallel where possible. Report unresolved findings to the Electrical Head / Operation Head."
+  ]
+}

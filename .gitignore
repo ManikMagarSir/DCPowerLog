@@ -1,0 +1,16 @@
+# Dependencies and build output
+node_modules/
+frontend/dist/
+backend/target/
+target/
+
+# Local settings and secrets
+.env
+.env.*
+!.env.example
+
+# Logs and local data
+*.log
+.tmp/
+data/
+.DS_Store
