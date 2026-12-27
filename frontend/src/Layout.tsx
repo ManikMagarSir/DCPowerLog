@@ -1,7 +1,13 @@
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "./auth";
 
-type IconName = "list" | "plus" | "book" | "users" | "logout";
+type IconName = "grid" | "review" | "list" | "plus" | "book" | "users" | "logout";
+
+interface NavItemDef {
+  to: string;
+  label: string;
+  icon: IconName;
+}
 
 function Icon({ name }: { name: IconName }) {
   const common = {
@@ -16,6 +22,23 @@ function Icon({ name }: { name: IconName }) {
     "aria-hidden": true,
   };
   switch (name) {
+    case "grid":
+      return (
+        <svg {...common}>
+          <rect x="3.5" y="3.5" width="7" height="7" rx="1" />
+          <rect x="13.5" y="3.5" width="7" height="7" rx="1" />
+          <rect x="3.5" y="13.5" width="7" height="7" rx="1" />
+          <rect x="13.5" y="13.5" width="7" height="7" rx="1" />
+        </svg>
+      );
+    case "review":
+      return (
+        <svg {...common}>
+          <rect x="5" y="4" width="14" height="17" rx="2" />
+          <path d="M9 4V2.8h6V4" />
+          <path d="m8.5 12.5 2.4 2.4 4.6-5" />
+        </svg>
+      );
     case "list":
       return (
         <svg {...common}>
@@ -82,6 +105,33 @@ function roleLabel(role: string): string {
   return "Staff";
 }
 
+function isNavActive(item: NavItemDef, location: { pathname: string; search: string }): boolean {
+  const [path, query] = item.to.split("?");
+  if (query) {
+    return location.pathname === path && location.search.includes(query);
+  }
+  if (path === "/") return location.pathname === "/";
+  if (path === "/admin") return location.pathname === "/admin";
+  if (path === "/inspections") {
+    if (location.pathname === "/inspections") {
+      return !location.search.includes("status=submitted");
+    }
+    return location.pathname.startsWith("/inspections/") && !location.pathname.endsWith("/new");
+  }
+  return location.pathname === path || location.pathname.startsWith(`${path}/`);
+}
+
+function NavLinkItem({ item }: { item: NavItemDef }) {
+  const location = useLocation();
+  const active = isNavActive(item, location);
+  return (
+    <Link to={item.to} className={`nav-link${active ? " active" : ""}`} aria-current={active ? "page" : undefined}>
+      <Icon name={item.icon} />
+      <span>{item.label}</span>
+    </Link>
+  );
+}
+
 export default function Layout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -91,47 +141,51 @@ export default function Layout() {
     navigate("/login", { replace: true });
   }
 
+  const isAdmin = user?.role === "admin";
+  const canReview = user?.role === "verifier" || user?.role === "admin";
+
+  const overview: NavItemDef[] = isAdmin
+    ? [{ to: "/admin", label: "Admin overview", icon: "grid" }]
+    : [{ to: "/", label: "My dashboard", icon: "grid" }];
+
+  const operations: NavItemDef[] = [
+    ...(canReview ? [{ to: "/inspections?status=submitted", label: "Review queue", icon: "review" as IconName }] : []),
+    { to: "/inspections", label: isAdmin ? "All inspections" : "Inspection log", icon: "list" },
+    { to: "/inspections/new", label: "New inspection", icon: "plus" },
+  ];
+
   return (
     <div className="app-shell">
       <aside className="sidebar no-print">
-        <div className="brand">
+        <div className="sidebar-glow" aria-hidden="true" />
+        <Link to={isAdmin ? "/admin" : "/"} className="brand">
           <BrandMark />
           <div>
             <div className="brand-name">DCPowerLog</div>
-            <div className="brand-sub">Main Data Center</div>
+            <div className="brand-sub">Main Data Center · REV. 05</div>
           </div>
-        </div>
+        </Link>
 
         <nav className="nav" aria-label="Main">
-          <div className="nav-label">Workspace</div>
-          <NavLink to="/" end className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
-            <Icon name="list" />
-            <span>Inspections</span>
-          </NavLink>
-          <NavLink
-            to="/inspections/new"
-            end
-            className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}
-          >
-            <Icon name="plus" />
-            <span>New inspection</span>
-          </NavLink>
-          <NavLink
-            to="/reference"
-            className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}
-          >
-            <Icon name="book" />
-            <span>Safety &amp; reference</span>
-          </NavLink>
-          {user?.role === "admin" && (
-            <NavLink
-              to="/admin/users"
-              className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}
-            >
-              <Icon name="users" />
-              <span>Users &amp; roles</span>
-            </NavLink>
+          <div className="nav-label">{isAdmin ? "Control" : "Personal workspace"}</div>
+          {overview.map((item) => (
+            <NavLinkItem key={item.to} item={item} />
+          ))}
+
+          <div className="nav-label nav-label-spaced">Operations</div>
+          {operations.map((item) => (
+            <NavLinkItem key={item.to} item={item} />
+          ))}
+
+          {isAdmin && (
+            <>
+              <div className="nav-label nav-label-spaced">Access</div>
+              <NavLinkItem item={{ to: "/admin/users", label: "Users & accounts", icon: "users" }} />
+            </>
           )}
+
+          <div className="nav-label nav-label-spaced">Guidance</div>
+          <NavLinkItem item={{ to: "/reference", label: "Safety & reference", icon: "book" }} />
         </nav>
 
         <div className="sidebar-footer">
@@ -141,7 +195,7 @@ export default function Layout() {
             </div>
             <div className="user-meta">
               <div className="user-name">{user?.name}</div>
-              <div className="user-role">{roleLabel(user?.role ?? "staff")}</div>
+              <div className={`user-role role-${user?.role ?? "staff"}`}>{roleLabel(user?.role ?? "staff")}</div>
             </div>
           </div>
           <button type="button" className="logout-btn" onClick={() => void handleLogout()}>

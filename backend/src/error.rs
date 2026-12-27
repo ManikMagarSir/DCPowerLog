@@ -57,14 +57,6 @@ impl AppError {
         Self::new(StatusCode::CONFLICT, "CONFLICT", message)
     }
 
-    pub fn too_many(message: impl Into<String>) -> Self {
-        Self::new(StatusCode::TOO_MANY_REQUESTS, "TOO_MANY_REQUESTS", message)
-    }
-
-    pub fn bad_gateway(message: impl Into<String>) -> Self {
-        Self::new(StatusCode::BAD_GATEWAY, "MAIL_SEND_FAILED", message)
-    }
-
     pub fn validation(details: Vec<ValidationIssue>) -> Self {
         let count = details.len();
         Self {

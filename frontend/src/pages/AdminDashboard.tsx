@@ -1,0 +1,263 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link, Navigate } from "react-router-dom";
+import { api, errorMessage } from "../api";
+import { useAuth } from "../auth";
+import type { DashboardData, StatusCounts, UserCounts } from "../types";
+import { ErrorBanner, FullPageLoader, InspectionRow, StatCard } from "../ui";
+
+function percent(part: number, total: number): number {
+  return total > 0 ? Math.round((part / total) * 100) : 0;
+}
+
+function StatusBreakdown({ counts }: { counts: StatusCounts }) {
+  const rows = [
+    { label: "Draft", value: counts.draft, tone: "is-draft" },
+    { label: "Submitted", value: counts.submitted, tone: "is-submitted" },
+    { label: "Verified", value: counts.verified, tone: "is-verified" },
+    { label: "Returned", value: counts.returned, tone: "is-returned" },
+  ];
+  return (
+    <div className="breakdown">
+      {rows.map((row) => {
+        const share = percent(row.value, counts.total);
+        return (
+          <div className="breakdown-row" key={row.label}>
+            <div className="breakdown-top">
+              <span>{row.label}</span>
+              <strong>
+                {row.value}
+                <small> · {share}%</small>
+              </strong>
+            </div>
+            <div className="breakdown-track">
+              <span className={`breakdown-fill ${row.tone}`} style={{ width: `${share}%` }} />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function TeamBreakdown({ users }: { users: UserCounts }) {
+  const rows = [
+    { label: "Staff", note: "Create and submit records", value: users.staff },
+    { label: "Verifiers", note: "Check and sign off records", value: users.verifier },
+    { label: "Admins", note: "Full access and role control", value: users.admin },
+  ];
+  return (
+    <div className="team-list">
+      {rows.map((row) => {
+        const share = percent(row.value, users.total);
+        return (
+          <div className="team-row" key={row.label}>
+            <div className="team-row-head">
+              <div>
+                <strong>{row.label}</strong>
+                <small>{row.note}</small>
+              </div>
+              <span className="team-count">{row.value}</span>
+            </div>
+            <div className="team-track">
+              <span className="team-fill" style={{ width: `${share}%` }} />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export default function AdminDashboard() {
+  const { user } = useAuth();
+  const [data, setData] = useState<DashboardData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const response = await api.dashboard();
+      setData(response.dashboard);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (user?.role === "admin") {
+      void load();
+    }
+  }, [load, user?.role]);
+
+  if (user?.role !== "admin") {
+    return <Navigate to="/" replace />;
+  }
+
+  if (loading) {
+    return (
+      <div className="dashboard">
+        <FullPageLoader label="Loading admin overview…" />
+      </div>
+    );
+  }
+
+  if (error || !data || !data.admin) {
+    return (
+      <div className="dashboard">
+        <ErrorBanner message={error || "Could not load the admin overview."} />
+        <button type="button" className="btn btn-secondary" onClick={() => void load()}>
+          Try again
+        </button>
+      </div>
+    );
+  }
+
+  const admin = data.admin;
+  const records = admin.records;
+  const users = admin.users;
+
+  return (
+    <div className="dashboard admin-dashboard">
+      <header className="admin-hero">
+        <div className="admin-hero-top">
+          <span className="admin-pill">Admin control</span>
+          <span className="admin-hero-meta">Main Data Center · REV. 05</span>
+        </div>
+        <div className="admin-hero-body">
+          <div>
+            <p className="eyebrow eyebrow-light">Operations overview</p>
+            <h1>Control room</h1>
+            <p className="admin-hero-text">
+              Watch site records, clear pending sign-offs, and manage team access from one place.
+            </p>
+          </div>
+          <div className="admin-hero-actions">
+            <Link to="/inspections?status=submitted" className="btn btn-on-dark btn-lg">
+              Open review queue <span className="btn-count">{data.reviewCount}</span>
+            </Link>
+            <Link to="/admin/users" className="btn btn-on-dark-outline btn-lg">
+              Manage users
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <div className="stat-grid">
+        <StatCard marker="01" label="Total inspections" value={records.total} hint="All staff and all statuses" />
+        <StatCard
+          marker="02"
+          label="Awaiting review"
+          value={data.reviewCount}
+          hint="Submitted by other staff"
+          tone="accent"
+        />
+        <StatCard
+          marker="03"
+          label="Verified records"
+          value={records.verified}
+          hint={`${percent(records.verified, records.total)}% of all records`}
+          tone="dark"
+        />
+        <StatCard
+          marker="04"
+          label="Team members"
+          value={users.total}
+          hint={`${users.staff} staff · ${users.verifier} verifiers`}
+        />
+      </div>
+
+      <div className="admin-grid">
+        <section className="card dash-panel">
+          <div className="panel-head">
+            <div>
+              <p className="eyebrow">Record health</p>
+              <h2>Status overview</h2>
+            </div>
+            <span className="panel-count">{records.total} total</span>
+          </div>
+          <StatusBreakdown counts={records} />
+        </section>
+
+        <section className="card dash-panel">
+          <div className="panel-head">
+            <div>
+              <p className="eyebrow">People</p>
+              <h2>Team snapshot</h2>
+            </div>
+            <Link to="/admin/users" className="panel-link">
+              Manage accounts →
+            </Link>
+          </div>
+          <TeamBreakdown users={users} />
+        </section>
+      </div>
+
+      <div className="dash-grid">
+        <section className="card dash-panel">
+          <div className="panel-head">
+            <div>
+              <p className="eyebrow">Sign-off queue</p>
+              <h2>Awaiting review</h2>
+            </div>
+            <Link to="/inspections?status=submitted" className="panel-link">
+              View all {data.reviewCount} →
+            </Link>
+          </div>
+          {data.reviewQueue.length === 0 ? (
+            <div className="dash-empty dash-empty-compact">
+              <h3>No records are waiting for review.</h3>
+              <p>Submitted records from other staff will appear here.</p>
+            </div>
+          ) : (
+            <div className="dash-list">
+              {data.reviewQueue.map((item) => (
+                <InspectionRow key={item.id} item={item} showStaff />
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="card dash-panel">
+          <div className="panel-head">
+            <div>
+              <p className="eyebrow">Site activity</p>
+              <h2>Recently updated</h2>
+            </div>
+            <Link to="/inspections" className="panel-link">
+              All inspections →
+            </Link>
+          </div>
+          {admin.recent.length === 0 ? (
+            <div className="dash-empty dash-empty-compact">
+              <h3>No site records yet.</h3>
+              <p>New inspections from the team will appear here.</p>
+            </div>
+          ) : (
+            <div className="dash-list">
+              {admin.recent.map((item) => (
+                <InspectionRow key={item.id} item={item} showStaff />
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      <div className="admin-strip">
+        <div>
+          <span className="admin-strip-label">Admin note</span>
+          <p>
+            You cannot verify your own inspection or change your own role. Keep at least one other active
+            verifier or admin on the team.
+          </p>
+        </div>
+        <Link to="/inspections/new" className="btn btn-secondary">
+          New inspection
+        </Link>
+      </div>
+    </div>
+  );
+}

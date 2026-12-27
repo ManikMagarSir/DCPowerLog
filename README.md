@@ -2,16 +2,17 @@
 
 Daily inspection checklist and Level 1 troubleshooting records for the Main Data Center.
 
-The paper form **Main Data Center – Daily Inspection Checklist with Level 1 Troubleshooting, REV. 05** is built as a web app. Staff sign in with an official `@timesglobal.com.np` email and a one-time code sent by email.
+The paper form **Main Data Center – Daily Inspection Checklist with Level 1 Troubleshooting, REV. 05** is built as a web app. Admins create user accounts. Staff sign in with a username and password.
 
 ## What it does
 
-- **Email sign-in.** Staff enter their official email. The API sends a 6-digit code by SMTP. Codes are single-use, expire in 10 minutes, allow 5 attempts, and have a 60-second resend wait.
+- **Username and password sign-in.** Admins create accounts with a username, official email, role, and password. Passwords are stored as Argon2 hashes. There is no self sign-up.
+- **Two separate dashboards.** Staff and Verifiers get a personal workspace with their drafts, returned records, sign-offs, recent records, and (for Verifiers) a review queue. Admins get a separate control room with site-wide counts, status overview, team snapshot, review queue, and recent activity.
 - **Full REV. 05 form.** 15 sections, 78 checklist items, 16 daily readings, generator rotation and service tables, corrective actions, safety rules, and the first-level action and escalation record.
 - **Draft and submit.** A staff member can save a draft, submit it, and edit it again if a verifier returns it.
 - **Verify or return.** A Verifier or Admin reviews a submitted record and can verify it or return it with a comment. People cannot verify their own inspection.
-- **Search and print.** Filter records by date, status, and search text. Open a read-only record and print it.
-- **Roles.** Admin users can change roles on the Users & roles screen. `ADMIN_EMAILS` gives the first Admin account.
+- **Search and print.** Filter records by date, status, scope, and search text. Open a read-only record and print it.
+- **Users and accounts.** Admin can create accounts, change roles, and set or reset passwords on the Users & accounts screen. The first Admin comes from the `ADMIN_USERNAME` and `ADMIN_PASSWORD` settings.
 - **Reference page.** Safety rules and Level 1 troubleshooting sections 9 and 10 are always available.
 
 The app records checks and shows the procedure. It does not control equipment. It never authorizes switching.
@@ -30,12 +31,13 @@ The app records checks and shows the procedure. It does not control equipment. I
 
 ```text
 backend/                  Rust API
-  src/                    API routes, auth, validation, SMTP mail, seed
+  src/                    API routes, auth, validation, seed
   templates/rev05.json    REV. 05 checklist, safety rules, troubleshooting
 frontend/                 React + TypeScript app
-  src/pages/              List, new, form, view, reference, admin pages
+  src/pages/              Dashboards, list, new, form, view, reference, admin pages
+  src/theme.css           Deep red, white, and black visual theme
   public/favicon.svg
-docker-compose.yml        web, api, mongo, and local test mailbox
+docker-compose.yml        web, api, and mongo services
 Dockerfile.web            Builds the frontend and serves it with Nginx
 Dockerfile.api            Builds the Rust API in a small runtime image
 nginx.conf                Serves the app and forwards /api to the API
@@ -53,8 +55,9 @@ Requirements: Docker Engine with Docker Compose v2.
    ```
 
 2. Open `.env` and set at least:
-   - `ADMIN_EMAILS` — the official email of the first Admin, for example `your.name@timesglobal.com.np`. Use a separate email for each Admin, joined by commas.
-   - The real mail settings (see **Mail settings** below) before you use real sign-in codes.
+   - `ADMIN_PASSWORD` — a strong password for the first Admin account. It must have at least 8 characters. Change the example value before the first start.
+   - `ADMIN_USERNAME` — the first Admin username. The default is `admin`.
+   - `ADMIN_EMAIL` and `ADMIN_NAME` — the first Admin's official email and display name.
 
 3. Start the app.
 
@@ -64,69 +67,50 @@ Requirements: Docker Engine with Docker Compose v2.
 
 4. Open the app at `http://localhost:3000`.
 
-   For local testing, `SMTP_HOST=mailpit` sends sign-in codes to the local test mailbox, not to real email. Open `http://localhost:8025` to read the code.
-
-5. Sign in with the Admin email. On the first sign-in, enter your full name. Use **Users & roles** to promote other staff to Verifier or Admin.
+5. Sign in with the Admin username and `ADMIN_PASSWORD`. Open **Users & accounts** to create accounts for staff, verifiers, and other admins.
 
 To stop the app, run `docker compose down`. Data stays in the `mongo_data` volume. To remove the data too, run `docker compose down -v` (this deletes all records).
 
-The API port `8080` and the test mailbox port `8025` are bound to `127.0.0.1` only. The web app uses `WEB_PORT` (default `3000`).
+The API port `8080` is bound to `127.0.0.1` only. The web app uses `WEB_PORT` (default `3000`).
 
-## Mail settings
-
-Sign-in codes are sent by SMTP. Put the mailbox address and password only in `.env`. Do not commit `.env` or put secrets in a command.
+## Settings
 
 | Variable | Purpose |
 |---|---|
-| `SMTP_HOST` | SMTP server name. Example: `smtp.gmail.com` or your mail provider's host. |
-| `SMTP_PORT` | Server port. Port `587` usually uses STARTTLS. Port `465` uses TLS. |
-| `SMTP_TLS` | `starttls`, `tls`, or `none`. Use `starttls` for port 587 and `tls` for port 465. |
-| `SMTP_USERNAME` | Mailbox address or SMTP username. |
-| `SMTP_PASSWORD` | Mailbox password or app password. |
-| `SMTP_FROM` | From address on the sign-in email. Use an address the SMTP account may send as. |
+| `ADMIN_USERNAME` | Username for the first Admin. Default: `admin`. |
+| `ADMIN_PASSWORD` | Password for the first Admin. Required when no usable Admin account exists. Minimum 8 characters. |
+| `ADMIN_EMAIL` | Official email for the first Admin. Default: `admin@timesglobal.com.np`. |
+| `ADMIN_NAME` | Display name for the first Admin. Default: `Electrical Head`. |
+| `ALLOWED_EMAIL_DOMAIN` | Allowed domain for account emails. Default: `timesglobal.com.np`. |
+| `SESSION_HOURS` | Session length in hours. Default: `12`. |
+| `COOKIE_SECURE` | Set to `true` when the app is served over HTTPS. |
+| `MONGODB_URI` | MongoDB connection address. Docker Compose sets this for you. |
+| `MONGODB_DB` | Database name. Default: `dcpowerlog`. |
+| `WEB_PORT` | Host port for the web app in Docker Compose. Default: `3000`. |
 
-Example for a server on port 587 with STARTTLS:
-
-```env
-APP_ENV=production
-COOKIE_SECURE=true
-SMTP_HOST=smtp.your-mail-provider.example
-SMTP_PORT=587
-SMTP_TLS=starttls
-SMTP_USERNAME=dcpowerlog@timesglobal.com.np
-SMTP_PASSWORD=your-mail-password-or-app-password
-SMTP_FROM=dcpowerlog@timesglobal.com.np
-```
-
-Example for port 465 with TLS:
-
-```env
-SMTP_HOST=smtp.your-mail-provider.example
-SMTP_PORT=465
-SMTP_TLS=tls
-```
-
-Notes:
-
-- When `APP_ENV=production`, the API will not start if `SMTP_HOST` is empty, `mailpit`, `localhost`, or `127.0.0.1`. This stops the local test mailbox from being used for real sign-in codes.
-- The Mailpit service in `docker-compose.yml` is for local testing only. It does not send real email.
-- Set `COOKIE_SECURE=true` when users open the app over HTTPS. Keep it `false` only for local HTTP testing.
-- If a code email cannot be sent, the API returns an error and does not keep the code. Check the API log with `docker compose logs api`.
-
-### If SMTP is not configured in local development
-
-When you run the API directly without `SMTP_HOST`, the code is written to the API log. This is for local development only. Production mode requires a real SMTP host.
+- `ADMIN_PASSWORD` is used only to create the first Admin, or to upgrade a first Admin that has no password yet. It does not overwrite an Admin password that is already set.
+- If the only Admin loses the password: unset that user's `passwordHash` field in MongoDB, restart the API with a new `ADMIN_PASSWORD`, and sign in again. Then reset the password in the app.
+- Keep `.env` readable only by the service account. Do not commit `.env` or put secrets in a command.
 
 ## Sign-in and roles
 
-- Only emails ending with `@timesglobal.com.np` are accepted. Change `ALLOWED_EMAIL_DOMAIN` if the domain changes.
-- A new email creates a **Staff** account after the first correct code. The full name is optional and can be entered on the first sign-in. If left blank, the API makes a name from the email address.
-- An email in `ADMIN_EMAILS` gets the **Admin** role when it signs in.
-- **Admin** can manage user roles and can verify or return inspections.
+- Accounts are created only by an Admin on **Users & accounts**. There is no self sign-up.
+- Users sign in with a **username and password**. Usernames are not case-sensitive. Passwords need at least 8 characters and are stored as Argon2 hashes. The API never sends password hashes to the browser.
+- Each account has a full name, username, official email ending with `@timesglobal.com.np`, role, and password.
+- **Admin** can create accounts, change roles, set or reset passwords, and verify or return inspections.
 - **Verifier** can verify or return submitted inspections.
 - **Staff** can create, edit, and submit their own inspections. Staff can view all records.
 - A verifier cannot verify their own inspection. An Admin cannot change their own role. At least one Admin must remain.
+- A password reset signs that user out of all current sessions. If an Admin changes their own password, their current session stays signed in.
 - Sessions are stored in MongoDB and use an HttpOnly, SameSite=Lax cookie. Session length is set by `SESSION_HOURS` (default 12).
+
+### Upgrade from the email-code version
+
+An older database created with email one-time codes is upgraded on startup:
+
+- Existing users get a username from the part of their email before `@` (for example, `ram.shrestha`).
+- The first Admin without a password is upgraded with `ADMIN_PASSWORD` from `.env`.
+- Other existing users cannot sign in with a password until an Admin sets one on **Users & accounts**.
 
 ## Inspection rules
 
@@ -165,7 +149,7 @@ Restore into a running stack:
 docker compose exec -T mongo mongorestore --archive < dcpowerlog-backup.archive
 ```
 
-Keep backup files private. They contain staff names, emails, and inspection records.
+Keep backup files private. They contain staff names, emails, account records, and inspection records.
 
 ## Local development without Docker
 
@@ -176,10 +160,9 @@ Backend:
 ```bash
 cd backend
 cp ../.env.example ../.env
+# Edit ../.env: set ADMIN_PASSWORD and MONGODB_URI=mongodb://localhost:27017
 cargo run
 ```
-
-For a local run without Mailpit, set `SMTP_HOST=` (empty) in `.env` for development and read the code from the API log. Do not do this with `APP_ENV=production`. Also set `MONGODB_URI=mongodb://localhost:27017`.
 
 Frontend:
 
@@ -201,10 +184,11 @@ cd frontend && npm run typecheck && npm run build
 ## Production notes
 
 - Put the web app behind an HTTPS reverse proxy or an internal load balancer. Set `COOKIE_SECURE=true` in production.
-- Do not expose port `8025` (Mailpit) or port `8080` (API) to untrusted networks. They are bound to `127.0.0.1` in the Compose file.
-- Keep `.env` readable only by the service account. Do not commit it.
-- Set a strong, unique `SMTP_PASSWORD`. Prefer an app password when the mail provider supports one.
+- Do not expose port `8080` (API) to untrusted networks. It is bound to `127.0.0.1` in the Compose file.
+- Use a strong, unique `ADMIN_PASSWORD` for the first Admin, then create separate accounts for each person. Do not share one Admin account.
+- There is no self sign-up. Create every account from **Users & accounts**.
+- The login endpoint has no built-in lockout. Add rate limiting at the reverse proxy if the app is reachable from a wider network.
 - Limit network access to the server and database. MongoDB has no authentication in the provided Compose file. Use a private Docker network and host firewall, or add MongoDB authentication for a shared host.
-- Review the Admin list and user roles regularly. Remove leavers by changing their role to Staff, or remove their account from MongoDB if needed. Sessions expire after `SESSION_HOURS`.
+- Review accounts and roles regularly. For a leaver, change the role to Staff and reset the password, or remove the account from MongoDB. Sessions expire after `SESSION_HOURS`.
 - Keep the host, Docker images, and base images up to date. Rebuild after updates.
 - The API validates every submission on the server. Do not bypass it with direct database edits.

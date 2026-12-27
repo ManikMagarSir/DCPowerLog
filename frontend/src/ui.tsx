@@ -1,4 +1,5 @@
-import type { InspectionStatus, ReferenceTable } from "./types";
+import { Link } from "react-router-dom";
+import type { InspectionStatus, InspectionSummary, ReferenceTable } from "./types";
 
 const STATUS_LABELS: Record<InspectionStatus, string> = {
   draft: "Draft",
@@ -83,5 +84,58 @@ export function ErrorBanner({ message }: { message: string }) {
     <div className="banner banner-error" role="alert">
       {message}
     </div>
+  );
+}
+
+export type StatTone = "default" | "accent" | "dark";
+
+export function StatCard({
+  label,
+  value,
+  hint,
+  marker,
+  tone = "default",
+}: {
+  label: string;
+  value: number | string;
+  hint?: string;
+  marker: string;
+  tone?: StatTone;
+}) {
+  return (
+    <div className={`stat-card stat-card-${tone}`}>
+      <span className="stat-marker" aria-hidden="true">
+        {marker}
+      </span>
+      <div className="stat-body">
+        <div className="stat-label">{label}</div>
+        <div className="stat-value">{value}</div>
+        {hint && <div className="stat-hint">{hint}</div>}
+      </div>
+    </div>
+  );
+}
+
+export function InspectionRow({ item, showStaff = false }: { item: InspectionSummary; showStaff?: boolean }) {
+  return (
+    <Link to={`/inspections/${item.id}`} className="dash-record">
+      <div className="dash-record-main">
+        <div className="dash-record-title">
+          {item.date || "No date"}
+          <span className="dash-record-shift">{item.shift || "—"}</span>
+        </div>
+        <div className="dash-record-meta">
+          {showStaff && `${item.staffName} · `}
+          {item.site || "Main Data Center"} · {item.answeredCount} answered
+          {item.notOkCount > 0 && ` · ${item.notOkCount} Not OK`}
+        </div>
+      </div>
+      <div className="dash-record-side">
+        <StatusBadge status={item.status} />
+        <span className="dash-record-arrow" aria-hidden="true">
+          →
+        </span>
+      </div>
+    </Link>
   );
 }

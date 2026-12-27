@@ -31,13 +31,14 @@ async fn health(State(state): State<AppState>) -> Response {
 pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/api/health", get(health))
-        .route("/api/auth/request-otp", post(auth::request_otp))
-        .route("/api/auth/verify-otp", post(auth::verify_otp))
+        .route("/api/auth/login", post(auth::login))
         .route("/api/auth/me", get(auth::me))
         .route("/api/auth/logout", post(auth::logout))
         .route("/api/template", get(auth::get_template))
-        .route("/api/users", get(auth::list_users))
+        .route("/api/dashboard", get(inspections::dashboard))
+        .route("/api/users", get(auth::list_users).post(auth::create_user))
         .route("/api/users/{id}", patch(auth::update_user_role))
+        .route("/api/users/{id}/password", patch(auth::reset_user_password))
         .route(
             "/api/inspections",
             get(inspections::list_inspections).post(inspections::create_inspection),

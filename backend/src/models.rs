@@ -28,8 +28,12 @@ impl Role {
 #[serde(rename_all = "camelCase")]
 pub struct User {
     pub id: String,
+    #[serde(default)]
+    pub username: String,
     pub email: String,
     pub name: String,
+    #[serde(default, skip_serializing)]
+    pub password_hash: String,
     pub role: Role,
     pub created_at: String,
     pub last_login_at: Option<String>,
@@ -43,17 +47,6 @@ pub struct Session {
     pub user_id: String,
     pub created_at: String,
     pub expires_at: String,
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct OtpCode {
-    pub id: String,
-    pub email: String,
-    pub code_hash: String,
-    pub expires_at: String,
-    pub attempts: u32,
-    pub created_at: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -209,19 +202,27 @@ pub struct UpdateInspectionRequest {
     pub escalations: Vec<Escalation>,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Deserialize, Debug)]
 #[serde(rename_all = "camelCase")]
-pub struct RequestOtpRequest {
-    pub email: String,
+pub struct LoginRequest {
+    pub username: String,
+    pub password: String,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Deserialize, Debug)]
 #[serde(rename_all = "camelCase")]
-pub struct VerifyOtpRequest {
-    pub email: String,
-    pub code: String,
-    #[serde(default)]
+pub struct CreateUserRequest {
     pub name: String,
+    pub username: String,
+    pub email: String,
+    pub role: Role,
+    pub password: String,
+}
+
+#[derive(Deserialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct ResetPasswordRequest {
+    pub password: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -235,4 +236,42 @@ pub struct ReturnInspectionRequest {
 #[serde(rename_all = "camelCase")]
 pub struct UpdateUserRequest {
     pub role: Role,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct StatusCounts {
+    pub total: usize,
+    pub draft: usize,
+    pub submitted: usize,
+    pub verified: usize,
+    pub returned: usize,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct UserCounts {
+    pub total: usize,
+    pub staff: usize,
+    pub verifier: usize,
+    pub admin: usize,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct AdminDashboard {
+    pub records: StatusCounts,
+    pub users: UserCounts,
+    pub recent: Vec<InspectionSummary>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct DashboardResponse {
+    pub role: Role,
+    pub mine: StatusCounts,
+    pub my_recent: Vec<InspectionSummary>,
+    pub review_count: usize,
+    pub review_queue: Vec<InspectionSummary>,
+    pub admin: Option<AdminDashboard>,
 }

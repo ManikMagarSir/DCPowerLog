@@ -1,4 +1,5 @@
 import type {
+  DashboardResponse,
   Inspection,
   InspectionListResponse,
   InspectionResponse,
@@ -89,25 +90,22 @@ export interface UpdateInspectionPayload {
 
 export const api = {
   me: () => request<UserResponse>("/api/auth/me"),
-  requestOtp: (email: string) =>
-    request<{ message: string; resendAfterSeconds: number }>("/api/auth/request-otp", {
+  login: (username: string, password: string) =>
+    request<UserResponse>("/api/auth/login", {
       method: "POST",
-      body: { email },
-    }),
-  verifyOtp: (email: string, code: string, name: string) =>
-    request<UserResponse>("/api/auth/verify-otp", {
-      method: "POST",
-      body: { email, code, name },
+      body: { username, password },
     }),
   logout: () => request<{ ok: boolean }>("/api/auth/logout", { method: "POST" }),
 
   template: () => request<TemplateResponse>("/api/template"),
-  listInspections: (filters: { status?: string; from?: string; to?: string; q?: string } = {}) => {
+  dashboard: () => request<DashboardResponse>("/api/dashboard"),
+  listInspections: (filters: { status?: string; from?: string; to?: string; q?: string; mine?: boolean } = {}) => {
     const params = new URLSearchParams();
     if (filters.status) params.set("status", filters.status);
     if (filters.from) params.set("from", filters.from);
     if (filters.to) params.set("to", filters.to);
     if (filters.q) params.set("q", filters.q);
+    if (filters.mine) params.set("mine", "true");
     const suffix = params.toString() ? `?${params.toString()}` : "";
     return request<InspectionListResponse>(`/api/inspections${suffix}`);
   },
@@ -140,6 +138,18 @@ export const api = {
     }),
 
   listUsers: () => request<UsersResponse>("/api/users"),
+  createUser: (payload: {
+    name: string;
+    username: string;
+    email: string;
+    role: Role;
+    password: string;
+  }) => request<UserResponse>("/api/users", { method: "POST", body: payload }),
+  resetUserPassword: (id: string, password: string) =>
+    request<UserResponse>(`/api/users/${encodeURIComponent(id)}/password`, {
+      method: "PATCH",
+      body: { password },
+    }),
   updateUserRole: (id: string, role: Role) =>
     request<UserResponse>(`/api/users/${encodeURIComponent(id)}`, {
       method: "PATCH",

@@ -2,6 +2,7 @@ export type Role = "staff" | "verifier" | "admin";
 
 export interface User {
   id: string;
+  username: string;
   email: string;
   name: string;
   role: Role;
@@ -167,4 +168,38 @@ export interface UserResponse {
 
 export interface UsersResponse {
   users: User[];
+}
+
+export interface StatusCounts {
+  total: number;
+  draft: number;
+  submitted: number;
+  verified: number;
+  returned: number;
+}
+
+export interface UserCounts {
+  total: number;
+  staff: number;
+  verifier: number;
+  admin: number;
+}
+
+export interface AdminDashboardData {
+  records: StatusCounts;
+  users: UserCounts;
+  recent: InspectionSummary[];
+}
+
+export interface DashboardData {
+  role: Role;
+  mine: StatusCounts;
+  myRecent: InspectionSummary[];
+  reviewCount: number;
+  reviewQueue: InspectionSummary[];
+  admin?: AdminDashboardData | null;
+}
+
+export interface DashboardResponse {
+  dashboard: DashboardData;
 }

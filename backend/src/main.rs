@@ -2,13 +2,13 @@ mod auth;
 mod config;
 mod error;
 mod inspections;
-mod mail;
 mod models;
 mod routes;
 mod state;
 mod template;
 mod validation;
 
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -17,10 +17,10 @@ use mongodb::options::{ClientOptions, IndexOptions};
 use mongodb::{Client, Database, IndexModel};
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
+use uuid::Uuid;
 
 use crate::config::Config;
-use crate::mail::Mailer;
-use crate::models::{Inspection, OtpCode, Session, User};
+use crate::models::{Inspection, Role, Session, User};
 use crate::state::AppState;
 use crate::template::Template;
 
@@ -67,15 +67,6 @@ async fn ensure_indexes(db: &Database) -> Result<(), String> {
         .await
         .map_err(|e| format!("sessions.tokenHash index: {e}"))?;
 
-    db.collection::<OtpCode>("otpCodes")
-        .create_index(
-            IndexModel::builder()
-                .keys(doc! { "email": 1, "createdAt": -1 })
-                .build(),
-        )
-        .await
-        .map_err(|e| format!("otpCodes index: {e}"))?;
-
     db.collection::<Inspection>("inspections")
         .create_index(
             IndexModel::builder()
@@ -113,6 +104,168 @@ async fn ensure_indexes(db: &Database) -> Result<(), String> {
     Ok(())
 }
 
+fn username_from_email(email: &str) -> String {
+    let local = email.split('@').next().unwrap_or("user").to_lowercase();
+    let cleaned: String = local
+        .chars()
+        .filter(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '.' | '_' | '-'))
+        .collect();
+    let base = cleaned
+        .trim_matches(|c: char| !c.is_ascii_alphanumeric())
+        .to_string();
+    let base = if base.is_empty() { "user".to_string() } else { base };
+    base.chars().take(28).collect::<String>().trim_end_matches(|c: char| !c.is_ascii_alphanumeric()).to_string()
+}
+
+async fn migrate_usernames(db: &Database) -> Result<(), String> {
+    let users = db.collection::<User>("users");
+    let mut cursor = users
+        .find(doc! {})
+        .await
+        .map_err(|e| format!("users read failed: {e}"))?;
+    let mut all = Vec::new();
+    while cursor
+        .advance()
+        .await
+        .map_err(|e| format!("users cursor failed: {e}"))?
+    {
+        all.push(
+            cursor
+                .deserialize_current()
+                .map_err(|e| format!("users read failed: {e}"))?,
+        );
+    }
+
+    let mut taken: HashSet<String> = all
+        .iter()
+        .filter(|u| !u.username.trim().is_empty())
+        .map(|u| u.username.to_lowercase())
+        .collect();
+
+    for user in &all {
+        if !user.username.trim().is_empty() {
+            continue;
+        }
+        let base = username_from_email(&user.email);
+        let mut candidate = base.clone();
+        let mut suffix = 2;
+        while taken.contains(&candidate) {
+            candidate = format!("{base}-{suffix}");
+            suffix += 1;
+        }
+        taken.insert(candidate.clone());
+        users
+            .update_one(
+                doc! { "id": &user.id },
+                doc! { "$set": { "username": &candidate } },
+            )
+            .await
+            .map_err(|e| format!("username migration failed: {e}"))?;
+        tracing::info!("Added username '{candidate}' to existing user {}", user.email);
+    }
+    Ok(())
+}
+
+async fn ensure_username_index(db: &Database) -> Result<(), String> {
+    db.collection::<User>("users")
+        .create_index(
+            IndexModel::builder()
+                .keys(doc! { "username": 1 })
+                .options(IndexOptions::builder().unique(true).build())
+                .build(),
+        )
+        .await
+        .map_err(|e| format!("users.username index: {e}"))?;
+    Ok(())
+}
+
+async fn ensure_bootstrap_admin(db: &Database, cfg: &Config) -> Result<(), String> {
+    let users = db.collection::<User>("users");
+
+    // Keep an existing usable Admin account. Only set up the first Admin when none can sign in.
+    let usable_admin = users
+        .find_one(doc! {
+            "role": "admin",
+            "username": { "$nin": [null, ""] },
+            "passwordHash": { "$nin": [null, ""] }
+        })
+        .await
+        .map_err(|e| format!("admin lookup failed: {e}"))?;
+    if usable_admin.is_some() {
+        return Ok(());
+    }
+
+    let username = auth::normalize_username(&cfg.admin_username).map_err(|e| e.message)?;
+    let email = auth::normalize_email(&cfg.admin_email, &cfg.allowed_email_domain)
+        .map_err(|e| e.message)?;
+    if cfg.admin_password.is_empty() {
+        return Err(
+            "ADMIN_PASSWORD is required to create the first admin account. Set it in .env and restart."
+                .to_string(),
+        );
+    }
+    let password = auth::validate_password(&cfg.admin_password).map_err(|e| e.message)?;
+    let password_hash = auth::hash_secret(password)
+        .await
+        .map_err(|e| e.message)?;
+
+    let existing = users
+        .find_one(doc! { "$or": [ { "email": &email }, { "username": &username } ] })
+        .await
+        .map_err(|e| format!("admin lookup failed: {e}"))?;
+
+    if let Some(user) = existing {
+        users
+            .update_one(
+                doc! { "id": &user.id },
+                doc! { "$set": {
+                    "role": "admin",
+                    "username": &username,
+                    "email": &email,
+                    "passwordHash": &password_hash,
+                } },
+            )
+            .await
+            .map_err(|e| format!("admin update failed: {e}"))?;
+        tracing::info!("Bootstrap admin account is ready: {username}");
+    } else {
+        let name: String = cfg
+            .admin_name
+            .trim()
+            .chars()
+            .take(100)
+            .collect::<String>();
+        let name = if name.is_empty() {
+            "Electrical Head".to_string()
+        } else {
+            name
+        };
+        let user = User {
+            id: Uuid::new_v4().to_string(),
+            username: username.clone(),
+            email,
+            name,
+            password_hash: String::new(),
+            role: Role::Admin,
+            created_at: state::now_iso(),
+            last_login_at: None,
+        };
+        users
+            .insert_one(&user)
+            .await
+            .map_err(|e| format!("admin create failed: {e}"))?;
+        users
+            .update_one(
+                doc! { "id": &user.id },
+                doc! { "$set": { "passwordHash": &password_hash } },
+            )
+            .await
+            .map_err(|e| format!("admin password save failed: {e}"))?;
+        tracing::info!("Bootstrap admin account created: {username}");
+    }
+    Ok(())
+}
+
 async fn shutdown_signal() {
     let ctrl_c = async {
         let _ = tokio::signal::ctrl_c().await;
@@ -138,7 +291,6 @@ async fn run() -> Result<(), String> {
     let cfg = Arc::new(Config::from_env()?);
     let template: Template = serde_json::from_str(TEMPLATE_JSON)
         .map_err(|e| format!("Checklist template JSON is invalid: {e}"))?;
-    let mailer = Mailer::from_config(&cfg)?;
 
     let mut options = ClientOptions::parse(&cfg.mongodb_uri)
         .await
@@ -156,6 +308,9 @@ async fn run() -> Result<(), String> {
         .map_err(|e| format!("Could not connect to MongoDB: {e}"))?;
 
     ensure_indexes(&db).await?;
+    migrate_usernames(&db).await?;
+    ensure_username_index(&db).await?;
+    ensure_bootstrap_admin(&db, &cfg).await?;
 
     db.collection::<Template>("templates")
         .replace_one(doc! { "id": &template.id }, &template)
@@ -163,14 +318,17 @@ async fn run() -> Result<(), String> {
         .await
         .map_err(|e| format!("Could not save the checklist template: {e}"))?;
 
-    tracing::info!("Checklist template loaded: {} ({})", template.title, template.revision);
-    tracing::info!("Sign-in mail: {}", mailer.describe());
+    tracing::info!(
+        "Checklist template loaded: {} ({})",
+        template.title,
+        template.revision
+    );
+    tracing::info!("Password sign-in is enabled");
 
     let state = AppState {
         db,
         cfg: cfg.clone(),
         template: Arc::new(template),
-        mailer,
     };
 
     let listener = TcpListener::bind(("0.0.0.0", cfg.port))

@@ -15,8 +15,9 @@ use crate::auth::current_user;
 use crate::error::ValidationIssue;
 use crate::error::AppError;
 use crate::models::{
-    ChecklistAnswer, CorrectiveActions, CreateInspectionRequest, Escalation, Inspection,
-    InspectionStatus, InspectionSummary, ReturnInspectionRequest, UpdateInspectionRequest, User,
+    AdminDashboard, ChecklistAnswer, CorrectiveActions, CreateInspectionRequest,
+    DashboardResponse, Escalation, Inspection, InspectionStatus, InspectionSummary,
+    ReturnInspectionRequest, Role, StatusCounts, UpdateInspectionRequest, User, UserCounts,
 };
 use crate::state::{now_iso, AppState};
 use crate::template::Template;
@@ -29,6 +30,7 @@ pub struct ListQuery {
     from: Option<String>,
     to: Option<String>,
     q: Option<String>,
+    mine: Option<bool>,
 }
 
 fn escape_regex(input: &str) -> String {
@@ -107,9 +109,13 @@ pub async fn list_inspections(
     headers: HeaderMap,
     Query(query): Query<ListQuery>,
 ) -> Result<Json<serde_json::Value>, AppError> {
-    let _user = current_user(&state, &headers).await?;
+    let user = current_user(&state, &headers).await?;
 
     let mut filter = Document::new();
+
+    if query.mine.unwrap_or(false) {
+        filter.insert("ownerId", &user.id);
+    }
 
     if let Some(status) = query.status.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
         if !matches!(status, "draft" | "submitted" | "verified" | "returned") {
@@ -176,6 +182,135 @@ pub async fn list_inspections(
     }
 
     Ok(Json(json!({ "inspections": inspections })))
+}
+
+async fn count_statuses(state: &AppState, base: Document) -> Result<StatusCounts, AppError> {
+    let collection = state.inspections();
+    let total = collection.count_documents(base.clone()).await? as usize;
+
+    let mut draft_filter = base.clone();
+    draft_filter.insert("status", "draft");
+    let draft = collection.count_documents(draft_filter).await? as usize;
+
+    let mut submitted_filter = base.clone();
+    submitted_filter.insert("status", "submitted");
+    let submitted = collection.count_documents(submitted_filter).await? as usize;
+
+    let mut verified_filter = base.clone();
+    verified_filter.insert("status", "verified");
+    let verified = collection.count_documents(verified_filter).await? as usize;
+
+    let mut returned_filter = base;
+    returned_filter.insert("status", "returned");
+    let returned = collection.count_documents(returned_filter).await? as usize;
+
+    Ok(StatusCounts {
+        total,
+        draft,
+        submitted,
+        verified,
+        returned,
+    })
+}
+
+async fn fetch_summaries(
+    state: &AppState,
+    filter: Document,
+    sort_field: &str,
+    limit: i64,
+) -> Result<Vec<InspectionSummary>, AppError> {
+    let mut sort = Document::new();
+    sort.insert(sort_field, -1);
+    sort.insert("createdAt", -1);
+
+    let mut cursor = state
+        .inspections()
+        .find(filter)
+        .sort(sort)
+        .limit(limit)
+        .await?;
+
+    let mut rows = Vec::new();
+    while cursor.advance().await? {
+        let inspection = cursor.deserialize_current()?;
+        let (answered, not_ok) = count_status(&inspection, &state.template);
+        rows.push(InspectionSummary {
+            id: inspection.id,
+            date: inspection.date,
+            shift: inspection.shift,
+            site: inspection.site,
+            staff_name: inspection.staff_name,
+            staff_email: inspection.staff_email,
+            status: inspection.status,
+            updated_at: inspection.updated_at,
+            submitted_at: inspection.submitted_at,
+            not_ok_count: not_ok,
+            answered_count: answered,
+        });
+    }
+    Ok(rows)
+}
+
+pub async fn dashboard(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let user = current_user(&state, &headers).await?;
+
+    let mine_filter = doc! { "ownerId": &user.id };
+    let mine = count_statuses(&state, mine_filter.clone()).await?;
+    let my_recent = fetch_summaries(&state, mine_filter, "updatedAt", 5).await?;
+
+    let (review_count, review_queue) = if user.role.can_verify() {
+        let review_filter = doc! { "status": "submitted", "ownerId": { "$ne": &user.id } };
+        let count = state
+            .inspections()
+            .count_documents(review_filter.clone())
+            .await? as usize;
+        let queue = fetch_summaries(&state, review_filter, "submittedAt", 5).await?;
+        (count, queue)
+    } else {
+        (0, Vec::new())
+    };
+
+    let admin = if user.role == Role::Admin {
+        let records = count_statuses(&state, Document::new()).await?;
+        let users_collection = state.users();
+        let total = users_collection.count_documents(doc! {}).await? as usize;
+        let staff = users_collection
+            .count_documents(doc! { "role": "staff" })
+            .await? as usize;
+        let verifier = users_collection
+            .count_documents(doc! { "role": "verifier" })
+            .await? as usize;
+        let admin_count = users_collection
+            .count_documents(doc! { "role": "admin" })
+            .await? as usize;
+        let recent = fetch_summaries(&state, Document::new(), "updatedAt", 6).await?;
+        Some(AdminDashboard {
+            records,
+            users: UserCounts {
+                total,
+                staff,
+                verifier,
+                admin: admin_count,
+            },
+            recent,
+        })
+    } else {
+        None
+    };
+
+    let dashboard = DashboardResponse {
+        role: user.role,
+        mine,
+        my_recent,
+        review_count,
+        review_queue,
+        admin,
+    };
+
+    Ok(Json(json!({ "dashboard": dashboard })))
 }
 
 pub async fn create_inspection(

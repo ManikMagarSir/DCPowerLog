@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, errorMessage } from "../api";
+import { useAuth } from "../auth";
 import type { InspectionSummary } from "../types";
 import { ErrorBanner, FullPageLoader, StatusBadge, formatDateTime } from "../ui";
 
@@ -9,17 +10,38 @@ interface Filters {
   from: string;
   to: string;
   q: string;
+  mine: boolean;
 }
 
-const EMPTY_FILTERS: Filters = { status: "", from: "", to: "", q: "" };
+const EMPTY_FILTERS: Filters = { status: "", from: "", to: "", q: "", mine: false };
+
+function filtersFromParams(params: URLSearchParams): Filters {
+  return {
+    status: params.get("status") ?? "",
+    from: params.get("from") ?? "",
+    to: params.get("to") ?? "",
+    q: params.get("q") ?? "",
+    mine: params.get("mine") === "true",
+  };
+}
 
 export default function InspectionListPage() {
   const navigate = useNavigate();
-  const [draftFilters, setDraftFilters] = useState<Filters>(EMPTY_FILTERS);
-  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
+  const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlKey = searchParams.toString();
+  const initialFilters = useMemo(() => filtersFromParams(new URLSearchParams(urlKey)), [urlKey]);
+
+  const [draftFilters, setDraftFilters] = useState<Filters>(initialFilters);
+  const [filters, setFilters] = useState<Filters>(initialFilters);
   const [inspections, setInspections] = useState<InspectionSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    setDraftFilters(initialFilters);
+    setFilters(initialFilters);
+  }, [initialFilters]);
 
   const load = useCallback(async (current: Filters) => {
     setLoading(true);
@@ -30,6 +52,7 @@ export default function InspectionListPage() {
         from: current.from || undefined,
         to: current.to || undefined,
         q: current.q.trim() || undefined,
+        mine: current.mine || undefined,
       });
       setInspections(response.inspections);
     } catch (err) {
@@ -43,27 +66,43 @@ export default function InspectionListPage() {
     void load(filters);
   }, [filters, load]);
 
+  function writeFiltersToUrl(next: Filters) {
+    const params = new URLSearchParams();
+    if (next.status) params.set("status", next.status);
+    if (next.from) params.set("from", next.from);
+    if (next.to) params.set("to", next.to);
+    if (next.q) params.set("q", next.q);
+    if (next.mine) params.set("mine", "true");
+    setSearchParams(params, { replace: true });
+  }
+
   function handleApply(event: FormEvent) {
     event.preventDefault();
-    setFilters({ ...draftFilters, q: draftFilters.q.trim() });
+    const next = { ...draftFilters, q: draftFilters.q.trim() };
+    setFilters(next);
+    writeFiltersToUrl(next);
   }
 
   function handleClear() {
     setDraftFilters(EMPTY_FILTERS);
     setFilters(EMPTY_FILTERS);
+    setSearchParams(new URLSearchParams(), { replace: true });
   }
 
-  const hasFilters = Boolean(filters.status || filters.from || filters.to || filters.q);
+  const hasFilters = Boolean(filters.status || filters.from || filters.to || filters.q || filters.mine);
+  const isAdmin = user?.role === "admin";
+  const heading = filters.mine ? "My inspections" : isAdmin ? "All inspections" : "Inspection log";
+  const subtitle = filters.mine
+    ? "Records you started for the Main Data Center. Open one to continue a draft, fix a returned record, or view sign-off."
+    : "Main Data Center daily checklist records. Open a record to view, print, verify, or edit a draft.";
 
   return (
     <div>
       <div className="page-head">
         <div>
-          <p className="eyebrow">Controlled site records</p>
-          <h1>Daily inspections</h1>
-          <p className="page-sub">
-            Main Data Center daily checklist records. Open a record to view, print, verify, or edit a draft.
-          </p>
+          <p className="eyebrow">{filters.mine ? "Personal records" : "Controlled site records"}</p>
+          <h1>{heading}</h1>
+          <p className="page-sub">{subtitle}</p>
         </div>
         <Link to="/inspections/new" className="btn btn-primary">
           <span aria-hidden="true">+</span> New inspection
@@ -126,6 +165,14 @@ export default function InspectionListPage() {
           />
         </div>
         <div className="filter-actions">
+          <label className="filter-check">
+            <input
+              type="checkbox"
+              checked={draftFilters.mine}
+              onChange={(event) => setDraftFilters({ ...draftFilters, mine: event.target.checked })}
+            />
+            <span>Only my records</span>
+          </label>
           <button type="submit" className="btn btn-secondary">
             Apply
           </button>
