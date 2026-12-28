@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Navigate } from "react-router-dom";
 import { api, errorMessage } from "../api";
 import { useAuth } from "../auth";
 import { ROLES, roleWithArticle } from "../constants";
@@ -218,23 +218,11 @@ export default function AdminUsersPage() {
     <div>
       <div className="page-head">
         <div>
-          <Link to="/admin" className="back-link">
-            ← Admin Overview
-          </Link>
           <p className="eyebrow">Administration</p>
           <h1>Users &amp; Accounts</h1>
           <p className="page-sub">
-            Create user accounts, assign roles, and set or reset passwords. Staff sign in with their
-            username and password.
+            Create and manage user accounts. Users sign in with their username and password.
           </p>
-        </div>
-      </div>
-
-      <div className="banner banner-info">
-        <div>
-          <strong>Roles:</strong> {ROLES.map((role) => role.help).join(". ")}. Set{" "}
-          <code>ADMIN_USERNAME</code> and <code>ADMIN_PASSWORD</code> in the server settings to create
-          the first Admin. A verifier cannot verify or return their own inspection.
         </div>
       </div>
 
@@ -251,14 +239,11 @@ export default function AdminUsersPage() {
 
       <section className="card account-card">
         <div className="panel-head">
-          <div>
-            <p className="eyebrow">New account</p>
-            <h2>Create User Account</h2>
-          </div>
+          <h2>Create account</h2>
         </div>
         <p className="account-intro">
           Enter the account details and a temporary password. Share the username and password with the
-          user directly. You can reset the password here at any time.
+          user directly.
         </p>
         <form className="account-form" onSubmit={handleCreate}>
           <div className="field">
@@ -398,12 +383,18 @@ export default function AdminUsersPage() {
           </div>
         </form>
         <p className="field-hint">
-          Usernames are not case-sensitive. Use 3 to 32 letters, numbers, dots, underscores, or hyphens.
-          Passwords need at least 8 characters.
+          Usernames use 3 to 32 letters, numbers, dots, underscores, or hyphens. Passwords need at
+          least 8 characters. Staff submit inspections, verifiers review them, and admins manage
+          accounts.
         </p>
       </section>
 
       <div className="card list-card">
+        <div className="list-card-head">
+          <span>
+            {loading ? "Loading accounts…" : `${users.length} ${users.length === 1 ? "account" : "accounts"}`}
+          </span>
+        </div>
         {loading ? (
           <FullPageLoader label="Loading users…" />
         ) : (

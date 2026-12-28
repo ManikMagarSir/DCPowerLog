@@ -2,14 +2,16 @@ import { Link } from "react-router-dom";
 import { statusLabel } from "./constants";
 import type { InspectionStatus, InspectionSummary, ReferenceTable } from "./types";
 
-export function BrandMark({ large = false }: { large?: boolean }) {
-  const size = large ? 28 : 24;
+export function TimesGlobalLogo({ dark = false }: { dark?: boolean }) {
   return (
-    <div className={`brand-mark${large ? " brand-mark-large" : ""}`} aria-hidden="true">
-      <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-        <path d="M13.2 2.5 4.8 13.4h5.4l-1.3 8.1 8.3-11h-5.3z" fill="currentColor" />
-      </svg>
-    </div>
+    <img
+      className="times-logo"
+      src={dark ? "/brand/times-global-logo-dark.webp" : "/brand/times-global-logo-light.webp"}
+      alt="Times Global"
+      width={246}
+      height={88}
+      decoding="async"
+    />
   );
 }
 
@@ -118,35 +120,6 @@ export function ErrorBanner({ message }: { message: string }) {
   );
 }
 
-export type StatTone = "default" | "accent" | "dark";
-
-export function StatCard({
-  label,
-  value,
-  hint,
-  marker,
-  tone = "default",
-}: {
-  label: string;
-  value: number | string;
-  hint?: string;
-  marker: string;
-  tone?: StatTone;
-}) {
-  return (
-    <div className={`stat-card stat-card-${tone}`}>
-      <span className="stat-marker" aria-hidden="true">
-        {marker}
-      </span>
-      <div className="stat-body">
-        <div className="stat-label">{label}</div>
-        <div className="stat-value">{value}</div>
-        {hint && <div className="stat-hint">{hint}</div>}
-      </div>
-    </div>
-  );
-}
-
 export function InspectionRow({ item, showStaff = false }: { item: InspectionSummary; showStaff?: boolean }) {
   return (
     <Link to={`/inspections/${item.id}`} className="dash-record">
@@ -163,9 +136,6 @@ export function InspectionRow({ item, showStaff = false }: { item: InspectionSum
       </div>
       <div className="dash-record-side">
         <StatusBadge status={item.status} />
-        <span className="dash-record-arrow" aria-hidden="true">
-          →
-        </span>
       </div>
     </Link>
   );

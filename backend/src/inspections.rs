@@ -15,9 +15,9 @@ use crate::auth::current_user;
 use crate::error::ValidationIssue;
 use crate::error::AppError;
 use crate::models::{
-    AdminDashboard, ChecklistAnswer, CorrectiveActions, CreateInspectionRequest,
-    DashboardResponse, Escalation, Inspection, InspectionStatus, InspectionSummary,
-    ReturnInspectionRequest, Role, StatusCounts, UpdateInspectionRequest, User, UserCounts,
+    ChecklistAnswer, CorrectiveActions, CreateInspectionRequest, DashboardResponse, Escalation,
+    Inspection, InspectionStatus, InspectionSummary, ReturnInspectionRequest, StatusCounts,
+    UpdateInspectionRequest, User,
 };
 use crate::state::{now_iso, AppState};
 use crate::template::Template;
@@ -288,41 +288,11 @@ pub async fn dashboard(
         (0, Vec::new())
     };
 
-    let admin = if user.role == Role::Admin {
-        let records = count_statuses(&state, Document::new()).await?;
-        let users_collection = state.users();
-        let total = users_collection.count_documents(doc! {}).await? as usize;
-        let staff = users_collection
-            .count_documents(doc! { "role": "staff" })
-            .await? as usize;
-        let verifier = users_collection
-            .count_documents(doc! { "role": "verifier" })
-            .await? as usize;
-        let admin_count = users_collection
-            .count_documents(doc! { "role": "admin" })
-            .await? as usize;
-        let recent = fetch_summaries(&state, Document::new(), "updatedAt", 6).await?;
-        Some(AdminDashboard {
-            records,
-            users: UserCounts {
-                total,
-                staff,
-                verifier,
-                admin: admin_count,
-            },
-            recent,
-        })
-    } else {
-        None
-    };
-
     let dashboard = DashboardResponse {
-        role: user.role,
         mine,
         my_recent,
         review_count,
         review_queue,
-        admin,
     };
 
     Ok(Json(json!({ "dashboard": dashboard })))

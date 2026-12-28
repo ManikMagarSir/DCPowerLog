@@ -180,26 +180,11 @@ export interface StatusCounts {
   returned: number;
 }
 
-export interface UserCounts {
-  total: number;
-  staff: number;
-  verifier: number;
-  admin: number;
-}
-
-export interface AdminDashboardData {
-  records: StatusCounts;
-  users: UserCounts;
-  recent: InspectionSummary[];
-}
-
 export interface DashboardData {
-  role: Role;
   mine: StatusCounts;
   myRecent: InspectionSummary[];
   reviewCount: number;
   reviewQueue: InspectionSummary[];
-  admin?: AdminDashboardData | null;
 }
 
 export interface DashboardResponse {

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, errorMessage } from "../api";
-import { useAuth } from "../auth";
 import { STATUSES } from "../constants";
 import type { InspectionSummary } from "../types";
 import { ErrorBanner, FullPageLoader, StatusBadge, formatDateTime } from "../ui";
@@ -28,7 +27,6 @@ function filtersFromParams(params: URLSearchParams): Filters {
 
 export default function InspectionListPage() {
   const navigate = useNavigate();
-  const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const urlKey = searchParams.toString();
   const initialFilters = useMemo(() => filtersFromParams(new URLSearchParams(urlKey)), [urlKey]);
@@ -91,8 +89,7 @@ export default function InspectionListPage() {
   }
 
   const hasFilters = Boolean(filters.status || filters.from || filters.to || filters.q || filters.mine);
-  const isAdmin = user?.role === "admin";
-  const heading = filters.mine ? "My Inspections" : isAdmin ? "All Inspections" : "Inspection Log";
+  const heading = filters.mine ? "My Inspections" : "Inspection Log";
   const subtitle = filters.mine
     ? "Records you started for the Main Data Center. Open one to continue a draft, fix a returned record, or view sign-off."
     : "Main Data Center daily checklist records. Open a record to view, print, verify, or edit a draft.";

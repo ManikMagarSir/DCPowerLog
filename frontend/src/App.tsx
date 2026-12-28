@@ -1,16 +1,15 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
 import Layout from "./Layout";
 import LoginPage from "./LoginPage";
 import { AuthProvider, useAuth } from "./auth";
-import AdminDashboard from "./pages/AdminDashboard";
 import AdminUsersPage from "./pages/AdminUsersPage";
-import DashboardPage from "./pages/DashboardPage";
 import InspectionFormPage from "./pages/InspectionFormPage";
 import InspectionListPage from "./pages/InspectionListPage";
 import InspectionViewPage from "./pages/InspectionViewPage";
 import NewInspectionPage from "./pages/NewInspectionPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import ReferencePage from "./pages/ReferencePage";
+import UserDashboard from "./pages/UserDashboard";
 import { FullPageLoader } from "./ui";
 
 function ProtectedShell() {
@@ -28,6 +27,14 @@ function ProtectedShell() {
   return <Layout />;
 }
 
+function UserArea() {
+  const { user } = useAuth();
+  if (user?.role === "admin") {
+    return <Navigate to="/admin/users" replace />;
+  }
+  return <Outlet />;
+}
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -35,14 +42,16 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route element={<ProtectedShell />}>
-            <Route path="/" element={<DashboardPage />} />
-            <Route path="/inspections" element={<InspectionListPage />} />
-            <Route path="/inspections/new" element={<NewInspectionPage />} />
-            <Route path="/inspections/:id" element={<InspectionViewPage />} />
-            <Route path="/inspections/:id/edit" element={<InspectionFormPage />} />
-            <Route path="/reference" element={<ReferencePage />} />
-            <Route path="/admin" element={<AdminDashboard />} />
+            <Route path="/admin" element={<Navigate to="/admin/users" replace />} />
             <Route path="/admin/users" element={<AdminUsersPage />} />
+            <Route element={<UserArea />}>
+              <Route path="/" element={<UserDashboard />} />
+              <Route path="/inspections" element={<InspectionListPage />} />
+              <Route path="/inspections/new" element={<NewInspectionPage />} />
+              <Route path="/inspections/:id" element={<InspectionViewPage />} />
+              <Route path="/inspections/:id/edit" element={<InspectionFormPage />} />
+              <Route path="/reference" element={<ReferencePage />} />
+            </Route>
             <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>

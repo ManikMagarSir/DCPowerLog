@@ -17,26 +17,10 @@ export const ROLES: Array<{
   value: Role;
   label: string;
   withArticle: string;
-  help: string;
 }> = [
-  {
-    value: "staff",
-    label: "Staff",
-    withArticle: "Staff",
-    help: "Staff — creates and submits own inspections",
-  },
-  {
-    value: "verifier",
-    label: "Verifier",
-    withArticle: "a Verifier",
-    help: "Verifier — can verify or return submitted inspections",
-  },
-  {
-    value: "admin",
-    label: "Admin",
-    withArticle: "an Admin",
-    help: "Admin — verifier access and user account management",
-  },
+  { value: "staff", label: "Staff", withArticle: "Staff" },
+  { value: "verifier", label: "Verifier", withArticle: "a Verifier" },
+  { value: "admin", label: "Admin", withArticle: "an Admin" },
 ];
 
 export function roleLabel(role: Role): string {

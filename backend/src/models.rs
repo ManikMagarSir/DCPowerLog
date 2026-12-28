@@ -274,30 +274,11 @@ pub struct StatusCounts {
     pub returned: usize,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, Default)]
-#[serde(rename_all = "camelCase")]
-pub struct UserCounts {
-    pub total: usize,
-    pub staff: usize,
-    pub verifier: usize,
-    pub admin: usize,
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct AdminDashboard {
-    pub records: StatusCounts,
-    pub users: UserCounts,
-    pub recent: Vec<InspectionSummary>,
-}
-
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct DashboardResponse {
-    pub role: Role,
     pub mine: StatusCounts,
     pub my_recent: Vec<InspectionSummary>,
     pub review_count: usize,
     pub review_queue: Vec<InspectionSummary>,
-    pub admin: Option<AdminDashboard>,
 }

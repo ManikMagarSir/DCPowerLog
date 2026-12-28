@@ -9,7 +9,7 @@ export default function NotFoundPage() {
       <h1>Page Not Found</h1>
       <p>The page you asked for is not here.</p>
       <Link to="/" className="btn btn-primary">
-        Back to Inspections
+        Back to Home
       </Link>
     </div>
   );

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { api, errorMessage } from "./api";
 import { useAuth } from "./auth";
-import { BrandMark, FullPageLoader } from "./ui";
+import { FullPageLoader, TimesGlobalLogo } from "./ui";
 
 export default function LoginPage() {
   const { user, loading, refresh } = useAuth();
@@ -45,42 +45,15 @@ export default function LoginPage() {
 
   return (
     <div className="login-page">
-      <section className="login-brand">
-        <div className="login-brand-top">
-          <BrandMark large />
-          <div>
-            <div className="brand-name brand-name-light">DCPowerLog</div>
-            <div className="brand-sub brand-sub-light">Main Data Center · Daily inspection</div>
-          </div>
-        </div>
+      <div className="login-shell">
+        <header className="login-header">
+          <TimesGlobalLogo />
+          <span className="login-product">DCPowerLog</span>
+        </header>
 
-        <div className="login-brand-body">
-          <p className="eyebrow">Daily inspection checklist</p>
-          <h1>One Controlled Record for Every Shift.</h1>
-          <p className="login-lead">
-            Complete the REV. 05 checklist, record readings, and keep Level 1 troubleshooting and
-            escalation details in one place.
-          </p>
-          <ul className="login-points">
-            <li>Username and password sign-in</li>
-            <li>Accounts are created by your Admin</li>
-            <li>Submit, review, verify, and print site records</li>
-          </ul>
-        </div>
-
-        <p className="login-safety">
-          This app records checks and shows the procedure. It does not control equipment. Follow the
-          site safety rules and get Electrical Head authorization before any switching.
-        </p>
-      </section>
-
-      <section className="login-panel">
-        <div className="login-card">
-          <div className="login-card-head">
-            <span className="login-step">Staff Sign In</span>
-            <h2>Sign In to Your Account</h2>
-            <p>Use the username and password given to you by your Admin.</p>
-          </div>
+        <section className="login-card">
+          <h1>Sign in</h1>
+          <p className="login-intro">Main Data Center daily inspection checklist · REV. 05</p>
 
           {error && (
             <div className="banner banner-error" role="alert">
@@ -126,11 +99,14 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <p className="login-footnote">
-            Do not have an account? Ask your Admin to create one for you.
-          </p>
-        </div>
-      </section>
+          <p className="login-footnote">Accounts are created by your administrator.</p>
+        </section>
+
+        <p className="login-legal">
+          This app records checks and shows the procedure. It does not control equipment. Follow site
+          safety rules and get Electrical Head authorization before any switching.
+        </p>
+      </div>
     </div>
   );
 }

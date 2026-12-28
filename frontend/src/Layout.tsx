@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "./auth";
 import { roleLabel } from "./constants";
-import { BrandMark } from "./ui";
+import { TimesGlobalLogo } from "./ui";
 
 type IconName = "grid" | "review" | "list" | "plus" | "book" | "users" | "logout";
 
@@ -128,7 +128,7 @@ export default function Layout() {
   const location = useLocation();
   const navRef = useRef<HTMLElement | null>(null);
   const isAdmin = user?.role === "admin";
-  const canReview = user?.role === "verifier" || user?.role === "admin";
+  const isVerifier = user?.role === "verifier";
 
   useEffect(() => {
     const nav = navRef.current;
@@ -137,36 +137,48 @@ export default function Layout() {
     if (!active) return;
     const left = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
     nav.scrollTo({ left: Math.max(0, left) });
-  }, [location.pathname, location.search, isAdmin, user?.role]);
+  }, [location.pathname, location.search, user?.role]);
 
-  const overview: NavItemDef[] = isAdmin
-    ? [{ to: "/admin", label: "Admin Overview", icon: "grid", active: exactPath("/admin") }]
-    : [{ to: "/", label: "My Dashboard", icon: "grid", active: exactPath("/") }];
-
-  const operations: NavItemDef[] = [
-    ...(canReview
-      ? [
-          {
-            to: "/inspections?status=submitted",
-            label: "Review Queue",
-            icon: "review" as IconName,
-            active: reviewQueueActive,
-          },
-        ]
-      : []),
-    {
-      to: "/inspections",
-      label: isAdmin ? "All Inspections" : "Inspection Log",
-      icon: "list",
-      active: inspectionLogActive,
-    },
-    {
-      to: "/inspections/new",
-      label: "New Inspection",
-      icon: "plus",
-      active: exactPath("/inspections/new"),
-    },
-  ];
+  const navItems: NavItemDef[] = isAdmin
+    ? [
+        {
+          to: "/admin/users",
+          label: "Users & Accounts",
+          icon: "users",
+          active: pathOrChild("/admin/users"),
+        },
+      ]
+    : [
+        { to: "/", label: "Dashboard", icon: "grid", active: exactPath("/") },
+        ...(isVerifier
+          ? [
+              {
+                to: "/inspections?status=submitted",
+                label: "Review Queue",
+                icon: "review" as IconName,
+                active: reviewQueueActive,
+              },
+            ]
+          : []),
+        {
+          to: "/inspections",
+          label: isVerifier ? "All Inspections" : "My Inspections",
+          icon: "list",
+          active: inspectionLogActive,
+        },
+        {
+          to: "/inspections/new",
+          label: "New Inspection",
+          icon: "plus",
+          active: exactPath("/inspections/new"),
+        },
+        {
+          to: "/reference",
+          label: "Reference",
+          icon: "book",
+          active: pathOrChild("/reference"),
+        },
+      ];
 
   return (
     <div className="app-shell">
@@ -174,49 +186,15 @@ export default function Layout() {
         Skip to main content
       </a>
       <aside className="sidebar no-print">
-        <div className="sidebar-glow" aria-hidden="true" />
-        <Link to={isAdmin ? "/admin" : "/"} className="brand">
-          <BrandMark />
-          <div>
-            <div className="brand-name">DCPowerLog</div>
-            <div className="brand-sub">Main Data Center · REV. 05</div>
-          </div>
+        <Link to={isAdmin ? "/admin/users" : "/"} className="brand">
+          <TimesGlobalLogo dark />
+          <span className="brand-tagline">DCPowerLog · Main Data Center · REV. 05</span>
         </Link>
 
         <nav className="nav" aria-label="Main" ref={navRef}>
-          <div className="nav-label">{isAdmin ? "Control" : "Personal workspace"}</div>
-          {overview.map((item) => (
+          {navItems.map((item) => (
             <NavLinkItem key={item.to} item={item} />
           ))}
-
-          <div className="nav-label nav-label-spaced">Operations</div>
-          {operations.map((item) => (
-            <NavLinkItem key={item.to} item={item} />
-          ))}
-
-          {isAdmin && (
-            <>
-              <div className="nav-label nav-label-spaced">Access</div>
-              <NavLinkItem
-                item={{
-                  to: "/admin/users",
-                  label: "Users & Accounts",
-                  icon: "users",
-                  active: pathOrChild("/admin/users"),
-                }}
-              />
-            </>
-          )}
-
-          <div className="nav-label nav-label-spaced">Guidance</div>
-          <NavLinkItem
-            item={{
-              to: "/reference",
-              label: "Safety & Reference",
-              icon: "book",
-              active: pathOrChild("/reference"),
-            }}
-          />
         </nav>
 
         <div className="sidebar-footer">

@@ -79,7 +79,7 @@ export default function InspectionViewPage() {
   const canEdit =
     inspection.ownerId === user.id &&
     (inspection.status === "draft" || inspection.status === "returned");
-  const isVerifier = user.role === "verifier" || user.role === "admin";
+  const isVerifier = user.role === "verifier";
   const isOwnRecord = inspection.ownerId === user.id;
   const canReview = isVerifier && inspection.status === "submitted" && !isOwnRecord;
 
@@ -391,7 +391,7 @@ export default function InspectionViewPage() {
           <div>
             <strong>Submitted {formatDateTime(inspection.submittedAt)}.</strong>{" "}
             {isOwnRecord && isVerifier
-              ? "This record is waiting for another verifier or admin. You cannot verify or return your own inspection."
+              ? "This record is waiting for another verifier. You cannot verify or return your own inspection."
               : "Waiting for a verifier to review the record."}
           </div>
         </div>
