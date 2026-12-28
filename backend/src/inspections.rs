@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::auth::current_user;
+use crate::auth::{current_user, ensure_workspace_user};
 use crate::error::ValidationIssue;
 use crate::error::AppError;
 use crate::models::{
@@ -125,6 +125,7 @@ pub async fn list_inspections(
     Query(query): Query<ListQuery>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     let user = current_user(&state, &headers).await?;
+    ensure_workspace_user(&user)?;
 
     let mut filter = Document::new();
 
@@ -271,6 +272,7 @@ pub async fn dashboard(
     headers: HeaderMap,
 ) -> Result<Json<serde_json::Value>, AppError> {
     let user = current_user(&state, &headers).await?;
+    ensure_workspace_user(&user)?;
 
     let mine_filter = doc! { "ownerId": &user.id };
     let mine = count_statuses(&state, mine_filter.clone()).await?;
@@ -304,6 +306,7 @@ pub async fn create_inspection(
     Json(req): Json<CreateInspectionRequest>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     let user = current_user(&state, &headers).await?;
+    ensure_workspace_user(&user)?;
     let now = now_iso();
     let site = if req.site.trim().is_empty() {
         "Main Data Center".to_string()
@@ -351,7 +354,8 @@ pub async fn get_inspection(
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> Result<Json<serde_json::Value>, AppError> {
-    let _user = current_user(&state, &headers).await?;
+    let user = current_user(&state, &headers).await?;
+    ensure_workspace_user(&user)?;
     let inspection = load(&state, &id).await?;
     Ok(Json(json!({ "inspection": inspection })))
 }
@@ -382,6 +386,7 @@ pub async fn update_inspection(
     Json(mut req): Json<UpdateInspectionRequest>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     let user = current_user(&state, &headers).await?;
+    ensure_workspace_user(&user)?;
     sanitize_update(&state.template, &mut req);
 
     let set = UpdateSet {
@@ -444,6 +449,7 @@ pub async fn submit_inspection(
     Path(id): Path<String>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     let user = current_user(&state, &headers).await?;
+    ensure_workspace_user(&user)?;
     let inspection = load(&state, &id).await?;
 
     if inspection.owner_id != user.id {
@@ -504,12 +510,13 @@ pub async fn verify_inspection(
     Path(id): Path<String>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     let user = current_user(&state, &headers).await?;
+    ensure_workspace_user(&user)?;
     ensure_verifier(&user)?;
 
     let inspection = load(&state, &id).await?;
     if inspection.owner_id == user.id {
         return Err(AppError::forbidden(
-            "You cannot verify your own inspection. Ask another verifier or admin.",
+            "You cannot verify your own inspection. Ask another verifier.",
         ));
     }
     if inspection.status != InspectionStatus::Submitted {
@@ -547,6 +554,7 @@ pub async fn return_inspection(
     Json(req): Json<ReturnInspectionRequest>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     let user = current_user(&state, &headers).await?;
+    ensure_workspace_user(&user)?;
     ensure_verifier(&user)?;
 
     let comment = req.comment.trim().to_string();
@@ -560,7 +568,7 @@ pub async fn return_inspection(
     let inspection = load(&state, &id).await?;
     if inspection.owner_id == user.id {
         return Err(AppError::forbidden(
-            "You cannot return your own inspection. Ask another verifier or admin.",
+            "You cannot return your own inspection. Ask another verifier.",
         ));
     }
     if inspection.status != InspectionStatus::Submitted {
@@ -597,7 +605,7 @@ pub async fn return_inspection(
 fn ensure_verifier(user: &User) -> Result<(), AppError> {
     if !user.role.can_verify() {
         return Err(AppError::forbidden(
-            "Only a Verifier or Admin can verify or return an inspection.",
+            "Only a Verifier can verify or return an inspection.",
         ));
     }
     Ok(())

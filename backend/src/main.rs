@@ -66,6 +66,14 @@ async fn ensure_indexes(db: &Database) -> Result<(), String> {
         )
         .await
         .map_err(|e| format!("sessions.tokenHash index: {e}"))?;
+    db.collection::<Session>("sessions")
+        .create_index(
+            IndexModel::builder()
+                .keys(doc! { "expiresAt": 1 })
+                .build(),
+        )
+        .await
+        .map_err(|e| format!("sessions.expiresAt index: {e}"))?;
 
     db.collection::<Inspection>("inspections")
         .create_index(
@@ -102,6 +110,20 @@ async fn ensure_indexes(db: &Database) -> Result<(), String> {
         .map_err(|e| format!("inspections.ownerId index: {e}"))?;
 
     Ok(())
+}
+
+async fn cleanup_expired_sessions(db: &Database) {
+    match db
+        .collection::<Session>("sessions")
+        .delete_many(doc! { "expiresAt": { "$lte": state::now_iso() } })
+        .await
+    {
+        Ok(result) if result.deleted_count > 0 => {
+            tracing::info!("Removed {} expired sessions", result.deleted_count);
+        }
+        Ok(_) => {}
+        Err(err) => tracing::warn!("Could not remove expired sessions: {err}"),
+    }
 }
 
 fn username_from_email(email: &str) -> String {
@@ -329,6 +351,15 @@ async fn run() -> Result<(), String> {
         template: Arc::new(template),
         dummy_password_hash,
     };
+
+    let cleanup_db = state.db.clone();
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(Duration::from_secs(15 * 60));
+        loop {
+            interval.tick().await;
+            cleanup_expired_sessions(&cleanup_db).await;
+        }
+    });
 
     let listener = TcpListener::bind(("0.0.0.0", cfg.port))
         .await

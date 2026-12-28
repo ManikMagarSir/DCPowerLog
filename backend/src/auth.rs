@@ -24,62 +24,95 @@ use crate::state::{iso_after_hours, now_iso, AppState};
 
 pub const SESSION_COOKIE: &str = "dci_session";
 
-const LOGIN_MAX_FAILURES: u32 = 10;
+const LOGIN_MAX_FAILURES_PER_PAIR: u32 = 10;
+const LOGIN_MAX_FAILURES_PER_IP: u32 = 50;
+const LOGIN_MAX_FAILURES_GLOBAL: u32 = 500;
 const LOGIN_WINDOW_SECONDS: u64 = 15 * 60;
+const LOGIN_USERNAME_MAX_CHARS: usize = 64;
+const LOGIN_PASSWORD_MAX_CHARS: usize = 128;
 
 struct LoginFailure {
     count: u32,
     first_attempt: Instant,
 }
 
-fn login_failure_map() -> &'static Mutex<HashMap<String, LoginFailure>> {
-    static FAILURES: OnceLock<Mutex<HashMap<String, LoginFailure>>> = OnceLock::new();
-    FAILURES.get_or_init(|| Mutex::new(HashMap::new()))
+#[derive(Default)]
+struct LoginFailures {
+    by_pair: HashMap<String, LoginFailure>,
+    by_ip: HashMap<String, LoginFailure>,
+    global: Option<LoginFailure>,
 }
 
-fn login_key(headers: &HeaderMap, username: &str) -> String {
-    let address = headers
+fn login_failure_map() -> &'static Mutex<LoginFailures> {
+    static FAILURES: OnceLock<Mutex<LoginFailures>> = OnceLock::new();
+    FAILURES.get_or_init(|| Mutex::new(LoginFailures::default()))
+}
+
+fn client_address(headers: &HeaderMap) -> String {
+    headers
         .get("x-real-ip")
         .and_then(|value| value.to_str().ok())
         .map(str::trim)
         .filter(|value| !value.is_empty())
-        .unwrap_or("unknown");
-    format!("{address}|{username}")
+        .unwrap_or("unknown")
+        .to_string()
 }
 
-fn login_blocked(key: &str) -> bool {
+fn counter_blocked(entry: Option<&LoginFailure>, max: u32) -> bool {
+    entry.is_some_and(|entry| entry.count >= max)
+}
+
+fn prune_failures(failures: &mut LoginFailures, window: Duration) {
+    failures
+        .by_pair
+        .retain(|_, entry| entry.first_attempt.elapsed() <= window);
+    failures
+        .by_ip
+        .retain(|_, entry| entry.first_attempt.elapsed() <= window);
+    if failures
+        .global
+        .as_ref()
+        .is_some_and(|entry| entry.first_attempt.elapsed() > window)
+    {
+        failures.global = None;
+    }
+}
+
+fn bump_failure(map: &mut HashMap<String, LoginFailure>, key: &str) {
+    let entry = map.entry(key.to_string()).or_insert_with(|| LoginFailure {
+        count: 0,
+        first_attempt: Instant::now(),
+    });
+    entry.count = entry.count.saturating_add(1);
+}
+
+fn login_blocked(ip: &str, key: &str) -> bool {
     let Ok(mut failures) = login_failure_map().lock() else {
         return false;
     };
-    let window = Duration::from_secs(LOGIN_WINDOW_SECONDS);
-    if let Some(entry) = failures.get(key) {
-        if entry.first_attempt.elapsed() > window {
-            failures.remove(key);
-            return false;
-        }
-        return entry.count >= LOGIN_MAX_FAILURES;
-    }
-    false
+    prune_failures(&mut failures, Duration::from_secs(LOGIN_WINDOW_SECONDS));
+    counter_blocked(failures.by_pair.get(key), LOGIN_MAX_FAILURES_PER_PAIR)
+        || counter_blocked(failures.by_ip.get(ip), LOGIN_MAX_FAILURES_PER_IP)
+        || counter_blocked(failures.global.as_ref(), LOGIN_MAX_FAILURES_GLOBAL)
 }
 
-fn record_login_failure(key: &str) {
+fn record_login_failure(ip: &str, key: &str) {
     let Ok(mut failures) = login_failure_map().lock() else {
         return;
     };
-    let window = Duration::from_secs(LOGIN_WINDOW_SECONDS);
-    failures.retain(|_, entry| entry.first_attempt.elapsed() <= window);
-    let entry = failures
-        .entry(key.to_string())
-        .or_insert(LoginFailure {
-            count: 0,
-            first_attempt: Instant::now(),
-        });
-    entry.count = entry.count.saturating_add(1);
+    prune_failures(&mut failures, Duration::from_secs(LOGIN_WINDOW_SECONDS));
+    bump_failure(&mut failures.by_pair, key);
+    bump_failure(&mut failures.by_ip, ip);
+    let global = failures.global.get_or_insert_with(|| LoginFailure {
+        count: 0,
+        first_attempt: Instant::now(),
+    });
+    global.count = global.count.saturating_add(1);
 }
 
 fn clear_login_failures(key: &str) {
     if let Ok(mut failures) = login_failure_map().lock() {
-        failures.remove(key);
+        failures.by_pair.remove(key);
     }
 }
 
@@ -278,18 +311,38 @@ async fn require_admin(state: &AppState, headers: &HeaderMap) -> Result<User, Ap
     Ok(actor)
 }
 
+pub fn ensure_workspace_user(user: &User) -> Result<(), AppError> {
+    if user.role == Role::Admin {
+        return Err(AppError::forbidden(
+            "Admin accounts can only manage user accounts.",
+        ));
+    }
+    Ok(())
+}
+
 pub async fn login(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(req): Json<LoginRequest>,
 ) -> Result<Response, AppError> {
+    if req.username.len() > LOGIN_USERNAME_MAX_CHARS * 4
+        || req.password.len() > LOGIN_PASSWORD_MAX_CHARS * 4
+    {
+        return Err(AppError::bad_request("Username or password is too long."));
+    }
     let username = req.username.trim().to_lowercase();
     if username.is_empty() || req.password.is_empty() {
         return Err(AppError::bad_request("Enter your username and password."));
     }
+    if username.chars().count() > LOGIN_USERNAME_MAX_CHARS
+        || req.password.chars().count() > LOGIN_PASSWORD_MAX_CHARS
+    {
+        return Err(AppError::bad_request("Username or password is too long."));
+    }
 
-    let key = login_key(&headers, &username);
-    if login_blocked(&key) {
+    let ip = client_address(&headers);
+    let key = format!("{ip}|{username}");
+    if login_blocked(&ip, &key) {
         return Err(AppError::too_many_requests(
             "Too many failed sign-in attempts. Wait 15 minutes and try again.",
         ));
@@ -305,7 +358,7 @@ pub async fn login(
         .unwrap_or_else(|| state.dummy_password_hash.clone());
     let password_ok = verify_secret(req.password.clone(), hash).await?;
     let Some(mut user) = valid.filter(|_| password_ok) else {
-        record_login_failure(&key);
+        record_login_failure(&ip, &key);
         return Err(AppError::unauthorized("Incorrect username or password."));
     };
     clear_login_failures(&key);
@@ -366,7 +419,8 @@ pub async fn get_template(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> Result<Json<serde_json::Value>, AppError> {
-    let _user = current_user(&state, &headers).await?;
+    let user = current_user(&state, &headers).await?;
+    ensure_workspace_user(&user)?;
     Ok(Json(json!({ "template": &*state.template })))
 }
 

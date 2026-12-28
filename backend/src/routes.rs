@@ -1,5 +1,5 @@
 use axum::extract::{Request, State};
-use axum::http::{Method, StatusCode};
+use axum::http::{header, HeaderValue, Method, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, patch, post};
@@ -55,6 +55,15 @@ async fn require_csrf_header(req: Request, next: Next) -> Result<Response, AppEr
     Ok(next.run(req).await)
 }
 
+async fn add_no_store(req: Request, next: Next) -> Response {
+    let mut response = next.run(req).await;
+    response.headers_mut().insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("no-store"),
+    );
+    response
+}
+
 pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/api/health", get(health))
@@ -87,5 +96,6 @@ pub fn router(state: AppState) -> Router {
             post(inspections::return_inspection),
         )
         .layer(middleware::from_fn(require_csrf_header))
+        .layer(middleware::from_fn(add_no_store))
         .with_state(state)
 }

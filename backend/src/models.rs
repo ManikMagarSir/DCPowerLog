@@ -20,7 +20,7 @@ impl Role {
     }
 
     pub fn can_verify(self) -> bool {
-        matches!(self, Role::Verifier | Role::Admin)
+        matches!(self, Role::Verifier)
     }
 }
 
