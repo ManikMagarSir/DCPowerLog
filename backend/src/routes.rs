@@ -1,5 +1,6 @@
-use axum::extract::State;
-use axum::http::StatusCode;
+use axum::extract::{Request, State};
+use axum::http::{Method, StatusCode};
+use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, patch, post};
 use axum::{Json, Router};
@@ -7,6 +8,7 @@ use bson::doc;
 use serde_json::json;
 
 use crate::auth;
+use crate::error::AppError;
 use crate::inspections;
 use crate::state::AppState;
 
@@ -26,6 +28,31 @@ async fn health(State(state): State<AppState>) -> Response {
                 .into_response()
         }
     }
+}
+
+const CSRF_HEADER: &str = "x-requested-with";
+const CSRF_VALUE: &str = "dcpowerlog";
+
+// Browsers cannot send this custom header from a cross-site page without a CORS preflight.
+// The API sends no CORS approval, so a cross-site form post cannot pass this check.
+async fn require_csrf_header(req: Request, next: Next) -> Result<Response, AppError> {
+    let changing = matches!(
+        *req.method(),
+        Method::POST | Method::PUT | Method::PATCH | Method::DELETE
+    );
+    if changing {
+        let ok = req
+            .headers()
+            .get(CSRF_HEADER)
+            .and_then(|value| value.to_str().ok())
+            .is_some_and(|value| value.eq_ignore_ascii_case(CSRF_VALUE));
+        if !ok {
+            return Err(AppError::forbidden(
+                "Request blocked. Reload the app and try again.",
+            ));
+        }
+    }
+    Ok(next.run(req).await)
 }
 
 pub fn router(state: AppState) -> Router {
@@ -59,5 +86,6 @@ pub fn router(state: AppState) -> Router {
             "/api/inspections/{id}/return",
             post(inspections::return_inspection),
         )
+        .layer(middleware::from_fn(require_csrf_header))
         .with_state(state)
 }

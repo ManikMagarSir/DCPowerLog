@@ -1,3 +1,7 @@
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
+
 use argon2::password_hash::rand_core::OsRng;
 use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
 use argon2::Argon2;
@@ -19,6 +23,65 @@ use crate::models::{
 use crate::state::{iso_after_hours, now_iso, AppState};
 
 pub const SESSION_COOKIE: &str = "dci_session";
+
+const LOGIN_MAX_FAILURES: u32 = 10;
+const LOGIN_WINDOW_SECONDS: u64 = 15 * 60;
+
+struct LoginFailure {
+    count: u32,
+    first_attempt: Instant,
+}
+
+fn login_failure_map() -> &'static Mutex<HashMap<String, LoginFailure>> {
+    static FAILURES: OnceLock<Mutex<HashMap<String, LoginFailure>>> = OnceLock::new();
+    FAILURES.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn login_key(headers: &HeaderMap, username: &str) -> String {
+    let address = headers
+        .get("x-real-ip")
+        .and_then(|value| value.to_str().ok())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .unwrap_or("unknown");
+    format!("{address}|{username}")
+}
+
+fn login_blocked(key: &str) -> bool {
+    let Ok(mut failures) = login_failure_map().lock() else {
+        return false;
+    };
+    let window = Duration::from_secs(LOGIN_WINDOW_SECONDS);
+    if let Some(entry) = failures.get(key) {
+        if entry.first_attempt.elapsed() > window {
+            failures.remove(key);
+            return false;
+        }
+        return entry.count >= LOGIN_MAX_FAILURES;
+    }
+    false
+}
+
+fn record_login_failure(key: &str) {
+    let Ok(mut failures) = login_failure_map().lock() else {
+        return;
+    };
+    let window = Duration::from_secs(LOGIN_WINDOW_SECONDS);
+    failures.retain(|_, entry| entry.first_attempt.elapsed() <= window);
+    let entry = failures
+        .entry(key.to_string())
+        .or_insert(LoginFailure {
+            count: 0,
+            first_attempt: Instant::now(),
+        });
+    entry.count = entry.count.saturating_add(1);
+}
+
+fn clear_login_failures(key: &str) {
+    if let Ok(mut failures) = login_failure_map().lock() {
+        failures.remove(key);
+    }
+}
 
 pub fn sha256_hex(value: &str) -> String {
     let mut hasher = Sha256::new();
@@ -217,6 +280,7 @@ async fn require_admin(state: &AppState, headers: &HeaderMap) -> Result<User, Ap
 
 pub async fn login(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(req): Json<LoginRequest>,
 ) -> Result<Response, AppError> {
     let username = req.username.trim().to_lowercase();
@@ -224,14 +288,27 @@ pub async fn login(
         return Err(AppError::bad_request("Enter your username and password."));
     }
 
-    let Some(user) = state.users().find_one(doc! { "username": &username }).await? else {
+    let key = login_key(&headers, &username);
+    if login_blocked(&key) {
+        return Err(AppError::too_many_requests(
+            "Too many failed sign-in attempts. Wait 15 minutes and try again.",
+        ));
+    }
+
+    let candidate = state.users().find_one(doc! { "username": &username }).await?;
+    let valid = candidate.filter(|user| !user.password_hash.is_empty());
+    // Verify against a dummy hash when no valid account exists, so response time does not show
+    // whether the username exists or has a password.
+    let hash = valid
+        .as_ref()
+        .map(|user| user.password_hash.clone())
+        .unwrap_or_else(|| state.dummy_password_hash.clone());
+    let password_ok = verify_secret(req.password.clone(), hash).await?;
+    let Some(mut user) = valid.filter(|_| password_ok) else {
+        record_login_failure(&key);
         return Err(AppError::unauthorized("Incorrect username or password."));
     };
-    if user.password_hash.is_empty()
-        || !verify_secret(req.password.clone(), user.password_hash.clone()).await?
-    {
-        return Err(AppError::unauthorized("Incorrect username or password."));
-    }
+    clear_login_failures(&key);
 
     let now = now_iso();
     state
@@ -242,7 +319,6 @@ pub async fn login(
         )
         .await?;
 
-    let mut user = user;
     user.last_login_at = Some(now.clone());
 
     let token = random_token();
@@ -261,7 +337,7 @@ pub async fn login(
         state.cfg.cookie_secure,
     ));
 
-    Ok((headers, Json(json!({ "user": user }))).into_response())
+    Ok((headers, Json(json!({ "user": user.public() }))).into_response())
 }
 
 pub async fn me(
@@ -269,7 +345,7 @@ pub async fn me(
     headers: HeaderMap,
 ) -> Result<Json<serde_json::Value>, AppError> {
     let user = current_user(&state, &headers).await?;
-    Ok(Json(json!({ "user": user })))
+    Ok(Json(json!({ "user": user.public() })))
 }
 
 pub async fn logout(
@@ -307,7 +383,8 @@ pub async fn list_users(
         .await?;
     let mut users = Vec::new();
     while cursor.advance().await? {
-        users.push(cursor.deserialize_current()?);
+        let user: User = cursor.deserialize_current()?;
+        users.push(user.public());
     }
     Ok(Json(json!({ "users": users })))
 }
@@ -351,21 +428,14 @@ pub async fn create_user(
         username,
         email,
         name,
-        password_hash: String::new(),
+        password_hash,
         role: req.role,
         created_at: now_iso(),
         last_login_at: None,
     };
     state.users().insert_one(&user).await?;
-    state
-        .users()
-        .update_one(
-            doc! { "id": &user.id },
-            doc! { "$set": { "passwordHash": &password_hash } },
-        )
-        .await?;
     tracing::info!("Admin created user account: {}", user.username);
-    Ok(Json(json!({ "user": user })))
+    Ok(Json(json!({ "user": user.public() })))
 }
 
 pub async fn reset_user_password(
@@ -394,7 +464,17 @@ pub async fn reset_user_password(
         return Err(AppError::not_found("User not found."));
     };
 
-    if actor.id != target.id {
+    // Revoke every session for this user. When an Admin changes their own password,
+    // keep the session that made this request signed in.
+    if actor.id == target.id {
+        if let Some(token) = cookie_value(&headers, SESSION_COOKIE).filter(|t| !t.is_empty()) {
+            let current_hash = sha256_hex(&token);
+            state
+                .sessions()
+                .delete_many(doc! { "userId": &id, "tokenHash": { "$ne": current_hash } })
+                .await?;
+        }
+    } else {
         state
             .sessions()
             .delete_many(doc! { "userId": &id })
@@ -402,7 +482,7 @@ pub async fn reset_user_password(
     }
 
     tracing::info!("Admin reset password for user: {}", target.username);
-    Ok(Json(json!({ "user": updated })))
+    Ok(Json(json!({ "user": updated.public() })))
 }
 
 pub async fn update_user_role(
@@ -442,5 +522,5 @@ pub async fn update_user_role(
     else {
         return Err(AppError::not_found("User not found."));
     };
-    Ok(Json(json!({ "user": updated })))
+    Ok(Json(json!({ "user": updated.public() })))
 }

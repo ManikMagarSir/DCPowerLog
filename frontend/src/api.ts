@@ -3,9 +3,7 @@ import type {
   Inspection,
   InspectionListResponse,
   InspectionResponse,
-  InspectionSummary,
   Role,
-  Template,
   TemplateResponse,
   UserResponse,
   UsersResponse,
@@ -32,13 +30,20 @@ interface RequestOptions {
 }
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const method = options.method ?? "GET";
+  const headers: Record<string, string> = {};
+  if (method !== "GET") {
+    headers["X-Requested-With"] = "dcpowerlog";
+  }
+  if (options.body !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
   const init: RequestInit = {
-    method: options.method ?? "GET",
+    method,
     credentials: "include",
-    headers: {},
+    headers,
   };
   if (options.body !== undefined) {
-    init.headers = { "Content-Type": "application/json" };
     init.body = JSON.stringify(options.body);
   }
 
@@ -166,25 +171,6 @@ export function errorMessage(error: unknown): string {
   return "Something went wrong. Try again.";
 }
 
-export function emptyInspectionExtras(): Pick<
-  Inspection,
-  "answers" | "meta" | "dailyReadings" | "correctiveActions" | "safetyAck" | "escalations"
-> {
-  return {
-    answers: {},
-    meta: {},
-    dailyReadings: {},
-    correctiveActions: {
-      incidents: "",
-      actionTaken: "",
-      pendingMaintenance: "",
-      acActions: "",
-    },
-    safetyAck: false,
-    escalations: [],
-  };
-}
-
 export function buildUpdatePayload(inspection: Inspection): UpdateInspectionPayload {
   return {
     version: inspection.version,
@@ -201,5 +187,3 @@ export function buildUpdatePayload(inspection: Inspection): UpdateInspectionPayl
     escalations: inspection.escalations,
   };
 }
-
-export type { Template, Inspection, InspectionSummary };

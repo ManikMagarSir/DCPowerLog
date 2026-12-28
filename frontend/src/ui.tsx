@@ -1,19 +1,50 @@
 import { Link } from "react-router-dom";
+import { statusLabel } from "./constants";
 import type { InspectionStatus, InspectionSummary, ReferenceTable } from "./types";
 
-const STATUS_LABELS: Record<InspectionStatus, string> = {
-  draft: "Draft",
-  submitted: "Submitted",
-  verified: "Verified",
-  returned: "Returned",
-};
-
-export function StatusBadge({ status }: { status: InspectionStatus }) {
-  return <span className={`badge badge-${status}`}>{STATUS_LABELS[status]}</span>;
+export function BrandMark({ large = false }: { large?: boolean }) {
+  const size = large ? 28 : 24;
+  return (
+    <div className={`brand-mark${large ? " brand-mark-large" : ""}`} aria-hidden="true">
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+        <path d="M13.2 2.5 4.8 13.4h5.4l-1.3 8.1 8.3-11h-5.3z" fill="currentColor" />
+      </svg>
+    </div>
+  );
 }
 
-export function statusLabel(status: InspectionStatus): string {
-  return STATUS_LABELS[status];
+export function DangerBanner({ notice, className = "danger-banner" }: { notice: string; className?: string }) {
+  return (
+    <div className={className}>
+      <strong>DANGER</strong>
+      <span>{notice.replace(/^DANGER\s*—\s*/, "")}</span>
+    </div>
+  );
+}
+
+export function SafetyRules({
+  rules,
+  stop,
+  compact = false,
+}: {
+  rules: string[];
+  stop: string;
+  compact?: boolean;
+}) {
+  return (
+    <>
+      <ul className={`safety-list${compact ? " compact" : ""}`}>
+        {rules.map((rule, index) => (
+          <li key={index}>{rule}</li>
+        ))}
+      </ul>
+      <p className="stop-note">{stop}</p>
+    </>
+  );
+}
+
+export function StatusBadge({ status }: { status: InspectionStatus }) {
+  return <span className={`badge badge-${status}`}>{statusLabel(status)}</span>;
 }
 
 export function formatDateTime(value?: string | null): string {

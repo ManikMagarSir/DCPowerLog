@@ -3,14 +3,17 @@ import { Link, useParams } from "react-router-dom";
 import { ApiError, api, errorMessage } from "../api";
 import { useAuth } from "../auth";
 import type { Inspection, Template, TemplateSection } from "../types";
-import { ErrorBanner, FullPageLoader, ReferenceTableView, StatusBadge, formatDateTime } from "../ui";
-import { progressFor } from "../validation";
-
-const RESULT_LABELS: Record<string, string> = {
-  resolved: "Resolved",
-  unresolved: "Unresolved",
-  unsafe: "Unsafe to attempt",
-};
+import { CORRECTIVE_FIELDS, ESCALATION_LABELS, resultLabel, statusLabel } from "../constants";
+import { groupSections, progressFor } from "../inspection";
+import {
+  DangerBanner,
+  ErrorBanner,
+  FullPageLoader,
+  ReferenceTableView,
+  SafetyRules,
+  StatusBadge,
+  formatDateTime,
+} from "../ui";
 
 function statusPill(answerStatus?: string): ReactNode {
   if (answerStatus === "ok") return <span className="status-pill ok">OK</span>;
@@ -79,12 +82,7 @@ export default function InspectionViewPage() {
   const isOwnRecord = inspection.ownerId === user.id;
   const canReview = isVerifier && inspection.status === "submitted" && !isOwnRecord;
 
-  const groups: Array<[string, TemplateSection[]]> = [];
-  for (const section of template.sections) {
-    const existing = groups.find(([name]) => name === section.group);
-    if (existing) existing[1].push(section);
-    else groups.push([section.group, [section]]);
-  }
+  const groups = groupSections(template);
 
   async function handleVerify() {
     if (!inspection) return;
@@ -242,6 +240,7 @@ export default function InspectionViewPage() {
   function renderReadonlySection(section: TemplateSection): ReactNode {
     if (section.kind === "reference") return renderReferenceSection(section);
     if (section.kind === "dailyReadings") return renderReadingsSection(section);
+    if (section.kind === "correctiveActions") return renderCorrectiveAndSafety();
     return renderChecklistSection(section);
   }
 
@@ -254,31 +253,16 @@ export default function InspectionViewPage() {
           <h3>Corrective actions &amp; safety</h3>
         </div>
         <div className="view-kv-grid">
-          <div>
-            <span className="view-meta-label">Incidents / alarms / abnormal observations</span>
-            <p className="view-long-text">{corrective?.incidents || "—"}</p>
-          </div>
-          <div>
-            <span className="view-meta-label">Action taken / Electrical Head or Operation Head informed</span>
-            <p className="view-long-text">{corrective?.actionTaken || "—"}</p>
-          </div>
-          <div>
-            <span className="view-meta-label">Pending maintenance / responsible person / target date</span>
-            <p className="view-long-text">{corrective?.pendingMaintenance || "—"}</p>
-          </div>
-          <div>
-            <span className="view-meta-label">AC unit IDs, filter replacements and water system actions</span>
-            <p className="view-long-text">{corrective?.acActions || "—"}</p>
-          </div>
+          {CORRECTIVE_FIELDS.map((field) => (
+            <div key={field.key}>
+              <span className="view-meta-label">{field.label}</span>
+              <p className="view-long-text">{corrective?.[field.key] || "—"}</p>
+            </div>
+          ))}
         </div>
 
         <h4 className="subhead">Safety rules</h4>
-        <ul className="safety-list compact">
-          {template.safetyRules.map((rule, index) => (
-            <li key={index}>{rule}</li>
-          ))}
-        </ul>
-        <p className="stop-note">{template.safetyStop}</p>
+        <SafetyRules rules={template.safetyRules} stop={template.safetyStop} compact />
 
         <div className={`ack-status${inspection?.safetyAck ? " ack-status-ok" : " ack-status-missing"}`}>
           <strong>Safety acknowledgement:</strong>{" "}
@@ -294,8 +278,8 @@ export default function InspectionViewPage() {
     return (
       <section className="print-section" id="escalation-record" key="escalation-record">
         <div className="section-head">
-          <span className="section-number">11</span>
-          <h3>First-level action &amp; escalation record</h3>
+          <span className="section-number">{template.escalationNumber}</span>
+          <h3>{template.escalationTitle}</h3>
         </div>
         {template.escalationGuidance.map((line, index) => (
           <p className="guidance-line" key={index}>
@@ -316,46 +300,42 @@ export default function InspectionViewPage() {
               </div>
               <div className="view-kv-grid">
                 <div>
-                  <span className="view-meta-label">Equipment ID / fault / alarm code</span>
+                  <span className="view-meta-label">{ESCALATION_LABELS.equipmentFault}</span>
                   <p className="view-long-text">{item.equipmentFault || "—"}</p>
                 </div>
                 <div>
                   <span className="view-meta-label">Result</span>
-                  <p className="view-long-text">
-                    {RESULT_LABELS[item.result] ?? "—"}
-                  </p>
+                  <p className="view-long-text">{resultLabel(item.result)}</p>
                 </div>
                 <div>
-                  <span className="view-meta-label">Initial readings and affected services</span>
+                  <span className="view-meta-label">{ESCALATION_LABELS.initialReadings}</span>
                   <p className="view-long-text">{item.initialReadings || "—"}</p>
                 </div>
                 <div>
-                  <span className="view-meta-label">First-level checks and action performed</span>
+                  <span className="view-meta-label">{ESCALATION_LABELS.actionTaken}</span>
                   <p className="view-long-text">{item.actionTaken || "—"}</p>
                 </div>
                 <div>
-                  <span className="view-meta-label">
-                    Electrical Head switching authorization (name / time / reference) and SOP, if applicable
-                  </span>
+                  <span className="view-meta-label">{ESCALATION_LABELS.authorization}</span>
                   <p className="view-long-text">{item.authorization || "—"}</p>
                 </div>
                 <div>
-                  <span className="view-meta-label">Readings after action / verification</span>
+                  <span className="view-meta-label">{ESCALATION_LABELS.postReadings}</span>
                   <p className="view-long-text">{item.postReadings || "—"}</p>
                 </div>
                 <div>
-                  <span className="view-meta-label">
-                    Electrical Head / Operation Head notified (time / name / method) or reason not required
-                  </span>
+                  <span className="view-meta-label">{ESCALATION_LABELS.notified}</span>
                   <p className="view-long-text">{item.notified || "—"}</p>
                 </div>
                 <div>
-                  <span className="view-meta-label">Staff signature / supervisor verification</span>
+                  <span className="view-meta-label">{ESCALATION_LABELS.supervisorVerification}</span>
                   <p className="view-long-text">{item.supervisorVerification || "—"}</p>
                 </div>
                 {(item.result === "unresolved" || item.ticket || item.owner || item.targetDate) && (
                   <div className="span-2">
-                    <span className="view-meta-label">Ticket / pending action / owner / target date</span>
+                    <span className="view-meta-label">
+                      {ESCALATION_LABELS.ticket} / {ESCALATION_LABELS.owner} / {ESCALATION_LABELS.targetDate}
+                    </span>
                     <p className="view-long-text">
                       {[item.ticket, item.owner, item.targetDate].filter(Boolean).join(" · ") || "—"}
                     </p>
@@ -410,7 +390,7 @@ export default function InspectionViewPage() {
           <div>
             <strong>Submitted {formatDateTime(inspection.submittedAt)}.</strong>{" "}
             {isOwnRecord && isVerifier
-              ? "This record is waiting for another verifier or admin. You cannot verify your own inspection."
+              ? "This record is waiting for another verifier or admin. You cannot verify or return your own inspection."
               : "Waiting for a verifier to review the record."}
           </div>
         </div>
@@ -483,10 +463,7 @@ export default function InspectionViewPage() {
           <p>{template.subtitle}</p>
         </div>
 
-        <div className="danger-banner print-tight">
-          <strong>DANGER</strong>
-          <span>{template.dangerNotice.replace(/^DANGER\s*—\s*/, "")}</span>
-        </div>
+        <DangerBanner notice={template.dangerNotice} className="danger-banner print-tight" />
 
         <div className="view-meta-grid header-view-grid">
           <div className="view-meta">
@@ -526,17 +503,14 @@ export default function InspectionViewPage() {
             <strong>{inspection.escalations.length}</strong> escalation{" "}
             {inspection.escalations.length === 1 ? "record" : "records"}
           </span>
-          <span>Status: {inspection.status}</span>
+          <span>Status: {statusLabel(inspection.status)}</span>
         </div>
 
         {groups.map(([group, sections]) => (
           <section className="print-group" key={group}>
-            <h2>{group === "Troubleshooting reference" ? "Level 1 troubleshooting reference" : group}</h2>
+            <h2>{group}</h2>
             {sections.map((section) => (
-              <div key={section.id}>
-                {renderReadonlySection(section)}
-                {section.id === "s8" && renderCorrectiveAndSafety()}
-              </div>
+              <div key={section.id}>{renderReadonlySection(section)}</div>
             ))}
           </section>
         ))}

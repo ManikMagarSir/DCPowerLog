@@ -2,20 +2,27 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { api, errorMessage } from "../api";
 import { useAuth } from "../auth";
-import type { DashboardData, StatusCounts, UserCounts } from "../types";
+import { ROLES, STATUSES } from "../constants";
+import type { DashboardData, InspectionStatus, Role, StatusCounts, UserCounts } from "../types";
 import { ErrorBanner, FullPageLoader, InspectionRow, StatCard } from "../ui";
 
 function percent(part: number, total: number): number {
   return total > 0 ? Math.round((part / total) * 100) : 0;
 }
 
+const STATUS_TONES: Record<InspectionStatus, string> = {
+  draft: "is-draft",
+  submitted: "is-submitted",
+  verified: "is-verified",
+  returned: "is-returned",
+};
+
 function StatusBreakdown({ counts }: { counts: StatusCounts }) {
-  const rows = [
-    { label: "Draft", value: counts.draft, tone: "is-draft" },
-    { label: "Submitted", value: counts.submitted, tone: "is-submitted" },
-    { label: "Verified", value: counts.verified, tone: "is-verified" },
-    { label: "Returned", value: counts.returned, tone: "is-returned" },
-  ];
+  const rows = STATUSES.map((status) => ({
+    label: status.label,
+    value: counts[status.value],
+    tone: STATUS_TONES[status.value],
+  }));
   return (
     <div className="breakdown">
       {rows.map((row) => {
@@ -39,12 +46,18 @@ function StatusBreakdown({ counts }: { counts: StatusCounts }) {
   );
 }
 
+const TEAM_ROLE_META: Record<Role, { label: string; note: string }> = {
+  staff: { label: "Staff", note: "Create and submit records" },
+  verifier: { label: "Verifiers", note: "Check and sign off records" },
+  admin: { label: "Admins", note: "Full access and role control" },
+};
+
 function TeamBreakdown({ users }: { users: UserCounts }) {
-  const rows = [
-    { label: "Staff", note: "Create and submit records", value: users.staff },
-    { label: "Verifiers", note: "Check and sign off records", value: users.verifier },
-    { label: "Admins", note: "Full access and role control", value: users.admin },
-  ];
+  const rows = ROLES.map((role) => ({
+    label: TEAM_ROLE_META[role.value].label,
+    note: TEAM_ROLE_META[role.value].note,
+    value: users[role.value],
+  }));
   return (
     <div className="team-list">
       {rows.map((row) => {
@@ -250,7 +263,7 @@ export default function AdminDashboard() {
         <div>
           <span className="admin-strip-label">Admin note</span>
           <p>
-            You cannot verify your own inspection or change your own role. Keep at least one other active
+            You cannot verify or return your own inspection or change your own role. Keep at least one other active
             verifier or admin on the team.
           </p>
         </div>

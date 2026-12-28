@@ -245,7 +245,7 @@ async fn ensure_bootstrap_admin(db: &Database, cfg: &Config) -> Result<(), Strin
             username: username.clone(),
             email,
             name,
-            password_hash: String::new(),
+            password_hash,
             role: Role::Admin,
             created_at: state::now_iso(),
             last_login_at: None,
@@ -254,13 +254,6 @@ async fn ensure_bootstrap_admin(db: &Database, cfg: &Config) -> Result<(), Strin
             .insert_one(&user)
             .await
             .map_err(|e| format!("admin create failed: {e}"))?;
-        users
-            .update_one(
-                doc! { "id": &user.id },
-                doc! { "$set": { "passwordHash": &password_hash } },
-            )
-            .await
-            .map_err(|e| format!("admin password save failed: {e}"))?;
         tracing::info!("Bootstrap admin account created: {username}");
     }
     Ok(())
@@ -289,6 +282,7 @@ async fn shutdown_signal() {
 
 async fn run() -> Result<(), String> {
     let cfg = Arc::new(Config::from_env()?);
+    tracing::info!("App mode: {}", cfg.app_env);
     let template: Template = serde_json::from_str(TEMPLATE_JSON)
         .map_err(|e| format!("Checklist template JSON is invalid: {e}"))?;
 
@@ -325,10 +319,15 @@ async fn run() -> Result<(), String> {
     );
     tracing::info!("Password sign-in is enabled");
 
+    let dummy_password_hash = auth::hash_secret("dcpowerlog-timing-dummy".to_string())
+        .await
+        .map_err(|e| e.message)?;
+
     let state = AppState {
         db,
         cfg: cfg.clone(),
         template: Arc::new(template),
+        dummy_password_hash,
     };
 
     let listener = TcpListener::bind(("0.0.0.0", cfg.port))

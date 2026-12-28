@@ -47,7 +47,7 @@ export interface TemplateSection {
   group: string;
   number: string;
   title: string;
-  kind: "checklist" | "dailyReadings" | "reference";
+  kind: "checklist" | "dailyReadings" | "correctiveActions" | "reference";
   note?: string | null;
   fields: MetaField[];
   items: TemplateItem[];
@@ -66,6 +66,8 @@ export interface Template {
   safetyRules: string[];
   safetyStop: string;
   approvalNote: string;
+  escalationNumber: string;
+  escalationTitle: string;
   escalationGuidance: string[];
 }
 

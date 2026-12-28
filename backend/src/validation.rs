@@ -1,5 +1,3 @@
-use std::collections::BTreeSet;
-
 use chrono::NaiveDate;
 
 use crate::error::ValidationIssue;
@@ -18,7 +16,7 @@ fn valid_time(value: &str) -> bool {
     chrono::NaiveTime::parse_from_str(value, "%H:%M").is_ok()
 }
 
-pub fn validate_header(inspection: &Inspection) -> Vec<ValidationIssue> {
+fn validate_header(inspection: &Inspection) -> Vec<ValidationIssue> {
     let mut errors = Vec::new();
     if !valid_date(inspection.date.trim()) {
         errors.push(ValidationIssue::new(
@@ -216,16 +214,4 @@ pub fn count_status(inspection: &Inspection, template: &Template) -> (usize, usi
         }
     }
     (answered, not_ok)
-}
-
-#[allow(dead_code)]
-pub fn duplicate_ids(items: &[&crate::template::TemplateItem]) -> BTreeSet<String> {
-    let mut seen = BTreeSet::new();
-    let mut duplicates = BTreeSet::new();
-    for item in items {
-        if !seen.insert(item.id.clone()) {
-            duplicates.insert(item.id.clone());
-        }
-    }
-    duplicates
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, errorMessage } from "../api";
 import { useAuth } from "../auth";
+import { roleLabel } from "../constants";
 import type { DashboardData } from "../types";
 import { ErrorBanner, FullPageLoader, InspectionRow, StatCard } from "../ui";
 
@@ -11,11 +12,6 @@ function greeting(): string {
   if (hour < 17) return "Good afternoon";
   return "Good evening";
 }
-
-const ROLE_LABEL: Record<string, string> = {
-  staff: "Staff workspace",
-  verifier: "Verifier workspace",
-};
 
 export default function UserDashboard() {
   const { user } = useAuth();
@@ -67,7 +63,7 @@ export default function UserDashboard() {
     <div className="dashboard user-dashboard">
       <header className="dash-hero user-hero">
         <div className="dash-hero-copy">
-          <p className="eyebrow">{ROLE_LABEL[user?.role ?? "staff"] ?? "Staff workspace"}</p>
+          <p className="eyebrow">{roleLabel(user?.role ?? "staff")} workspace</p>
           <h1>
             {greeting()}, {firstName}.
           </h1>

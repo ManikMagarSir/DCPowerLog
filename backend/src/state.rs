@@ -13,6 +13,7 @@ pub struct AppState {
     pub db: Database,
     pub cfg: Arc<Config>,
     pub template: Arc<Template>,
+    pub dummy_password_hash: String,
 }
 
 impl AppState {

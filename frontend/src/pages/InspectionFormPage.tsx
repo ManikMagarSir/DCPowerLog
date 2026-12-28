@@ -1,7 +1,9 @@
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { ApiError, api, buildUpdatePayload, errorDetails, errorMessage } from "../api";
 import { useAuth } from "../auth";
+import { CORRECTIVE_FIELDS, ESCALATION_LABELS, ESCALATION_RESULTS, SHIFT_OPTIONS } from "../constants";
+import { groupSections, progressFor } from "../inspection";
 import type {
   ChecklistAnswer,
   CorrectiveActions,
@@ -14,8 +16,14 @@ import type {
   TemplateSection,
   ValidationIssue,
 } from "../types";
-import { ErrorBanner, FullPageLoader, ReferenceTableView, StatusBadge } from "../ui";
-import { progressFor, validateInspection } from "../validation";
+import {
+  DangerBanner,
+  ErrorBanner,
+  FullPageLoader,
+  ReferenceTableView,
+  SafetyRules,
+  StatusBadge,
+} from "../ui";
 
 function emptyEscalation(): Escalation {
   return {
@@ -32,33 +40,6 @@ function emptyEscalation(): Escalation {
     supervisorVerification: "",
   };
 }
-
-const CORRECTIVE_FIELDS: Array<{
-  key: keyof CorrectiveActions;
-  label: string;
-  placeholder: string;
-}> = [
-  {
-    key: "incidents",
-    label: "Incidents / alarms / abnormal observations",
-    placeholder: "Record alarms, abnormal readings, or observations. Enter None if none.",
-  },
-  {
-    key: "actionTaken",
-    label: "Action taken / Electrical Head or Operation Head informed",
-    placeholder: "Record the action and who was informed. Enter None if not applicable.",
-  },
-  {
-    key: "pendingMaintenance",
-    label: "Pending maintenance / responsible person / target date",
-    placeholder: "Record the pending item, owner, and target date. Enter None if none.",
-  },
-  {
-    key: "acActions",
-    label: "AC unit IDs, filter replacements and water system actions",
-    placeholder: "Record unit IDs and actions. Enter None if not applicable.",
-  },
-];
 
 interface MetaControlProps {
   field: MetaField;
@@ -164,16 +145,10 @@ export default function InspectionFormPage() {
         : { answered: 0, total: 0, notOk: 0 },
     [templateState, inspectionState],
   );
-  const groups = useMemo(() => {
-    if (!templateState) return [] as Array<[string, TemplateSection[]]>;
-    const map = new Map<string, TemplateSection[]>();
-    for (const section of templateState.sections) {
-      const list = map.get(section.group) ?? [];
-      list.push(section);
-      map.set(section.group, list);
-    }
-    return Array.from(map.entries());
-  }, [templateState]);
+  const groups = useMemo(
+    () => (templateState ? groupSections(templateState) : []),
+    [templateState],
+  );
 
   const editable = Boolean(
     inspectionState &&
@@ -301,17 +276,6 @@ export default function InspectionFormPage() {
 
   async function handleSubmit() {
     if (busy) return;
-    const found = validateInspection(template, inspection);
-    if (found.length > 0) {
-      setIssues(found);
-      setConflict(false);
-      setFormError(
-        `The inspection is not complete. Fix ${found.length} ${found.length === 1 ? "item" : "items"} and try again.`,
-      );
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      return;
-    }
-
     setSubmitting(true);
     try {
       const saved = await saveDraft();
@@ -510,6 +474,7 @@ export default function InspectionFormPage() {
 
   function renderSection(section: TemplateSection): ReactNode {
     if (section.kind === "reference") return renderReferenceSection(section);
+    if (section.kind === "correctiveActions") return renderCorrectiveAndSafety();
     if (section.kind === "dailyReadings") {
       return (
         <section className="card section-card" id={`section-${section.id}`} key={section.id}>
@@ -548,9 +513,7 @@ export default function InspectionFormPage() {
 
   function renderCorrectiveAndSafety(): ReactNode {
     return (
-      <section className="form-group" id="corrective-safety" key="corrective-safety">
-        <h2 className="group-title">Corrective actions &amp; safety</h2>
-        <div className="card section-card">
+      <section className="card section-card" id="corrective-safety" key="corrective-safety">
           <div className="section-head">
             <span className="section-number">CA</span>
             <h3>Corrective actions &amp; safety</h3>
@@ -580,12 +543,7 @@ export default function InspectionFormPage() {
           </div>
 
           <h3 className="subhead">Safety rules</h3>
-          <ul className="safety-list">
-            {template.safetyRules.map((rule, index) => (
-              <li key={index}>{rule}</li>
-            ))}
-          </ul>
-          <p className="stop-note">{template.safetyStop}</p>
+          <SafetyRules rules={template.safetyRules} stop={template.safetyStop} />
 
           <label className={`ack-box${hasIssue("safetyAck") ? " ack-invalid" : ""}`}>
             <input
@@ -600,7 +558,6 @@ export default function InspectionFormPage() {
               inspection are correct. <span className="req">*</span>
             </span>
           </label>
-        </div>
       </section>
     );
   }
@@ -659,7 +616,9 @@ export default function InspectionFormPage() {
   function renderEscalationSection(): ReactNode {
     return (
       <section className="form-group" id="escalation-record" key="escalation-record">
-        <h2 className="group-title">Section 11 · First-level action &amp; escalation record</h2>
+        <h2 className="group-title">
+          Section {template.escalationNumber} · {template.escalationTitle}
+        </h2>
         <p className="group-intro">{template.escalationGuidance.join(" ")}</p>
 
         {progress.notOk > 0 && inspection.escalations.length === 0 && (
@@ -691,33 +650,32 @@ export default function InspectionFormPage() {
             </div>
 
             <div className="form-grid two">
-              {renderEscalationField(index, "equipmentFault", "Equipment ID / fault / alarm code", {
+              {renderEscalationField(index, "equipmentFault", ESCALATION_LABELS.equipmentFault, {
                 required: true,
                 placeholder: "e.g. UPS B / alarm 042",
               })}
-              {renderEscalationField(index, "notified", "Electrical Head / Operation Head notified (time / name / method) or reason not required", {
+              {renderEscalationField(index, "notified", ESCALATION_LABELS.notified, {
                 required: true,
                 placeholder: "e.g. 14:35 · A. Sharma · phone",
               })}
-              {renderEscalationField(index, "initialReadings", "Initial readings and affected services", {
+              {renderEscalationField(index, "initialReadings", ESCALATION_LABELS.initialReadings, {
                 textarea: true,
                 required: true,
                 spanTwo: true,
                 placeholder: "Record the readings and affected equipment or services.",
               })}
-              {renderEscalationField(index, "actionTaken", "First-level checks and action performed", {
+              {renderEscalationField(index, "actionTaken", ESCALATION_LABELS.actionTaken, {
                 textarea: true,
                 required: true,
                 spanTwo: true,
                 placeholder: "Record only actions that are permitted for your role and training.",
               })}
-              {renderEscalationField(
-                index,
-                "authorization",
-                "Electrical Head switching authorization (name / time / reference) and SOP, if applicable",
-                { textarea: true, spanTwo: true, placeholder: "Name / time / reference and SOP. Leave blank if not applicable." },
-              )}
-              {renderEscalationField(index, "postReadings", "Readings after action / verification", {
+              {renderEscalationField(index, "authorization", ESCALATION_LABELS.authorization, {
+                textarea: true,
+                spanTwo: true,
+                placeholder: "Name / time / reference and SOP. Leave blank if not applicable.",
+              })}
+              {renderEscalationField(index, "postReadings", ESCALATION_LABELS.postReadings, {
                 textarea: true,
                 spanTwo: true,
                 placeholder: "Readings and checks after the action.",
@@ -736,27 +694,32 @@ export default function InspectionFormPage() {
                   }
                 >
                   <option value="">Choose result…</option>
-                  <option value="resolved">Resolved</option>
-                  <option value="unresolved">Unresolved</option>
-                  <option value="unsafe">Unsafe to attempt</option>
+                  {ESCALATION_RESULTS.map((result) => (
+                    <option key={result.value} value={result.value}>
+                      {result.label}
+                    </option>
+                  ))}
                 </select>
               </div>
 
-              {renderEscalationField(index, "supervisorVerification", "Staff signature / supervisor verification", {
-                placeholder: "Supervisor verification note, if any",
-              })}
+              {renderEscalationField(
+                index,
+                "supervisorVerification",
+                ESCALATION_LABELS.supervisorVerification,
+                { placeholder: "Supervisor verification note, if any" },
+              )}
 
               {item.result === "unresolved" && (
                 <>
-                  {renderEscalationField(index, "ticket", "Ticket / pending action", {
+                  {renderEscalationField(index, "ticket", ESCALATION_LABELS.ticket, {
                     required: true,
                     placeholder: "Ticket number or pending action",
                   })}
-                  {renderEscalationField(index, "owner", "Owner", {
+                  {renderEscalationField(index, "owner", ESCALATION_LABELS.owner, {
                     required: true,
                     placeholder: "Responsible person",
                   })}
-                  {renderEscalationField(index, "targetDate", "Target date", {
+                  {renderEscalationField(index, "targetDate", ESCALATION_LABELS.targetDate, {
                     required: true,
                     type: "date",
                   })}
@@ -778,6 +741,23 @@ export default function InspectionFormPage() {
         </div>
         <p className="approval-note">{template.approvalNote}</p>
       </section>
+    );
+  }
+
+  function actionButtons(): ReactNode {
+    return (
+      <>
+        <button type="button" className="btn btn-secondary" onClick={() => void saveDraft()} disabled={busy}>
+          Save draft
+        </button>
+        <button type="button" className="btn btn-primary" onClick={() => void handleSubmit()} disabled={busy}>
+          {submitting
+            ? "Submitting…"
+            : inspection.status === "returned"
+              ? "Resubmit inspection"
+              : "Submit inspection"}
+        </button>
+      </>
     );
   }
 
@@ -852,16 +832,7 @@ export default function InspectionFormPage() {
           <span className={`save-state${dirty ? " save-state-dirty" : ""}`}>
             {saving ? "Saving…" : dirty ? "Unsaved changes" : saveMessage || "No unsaved changes"}
           </span>
-          <button type="button" className="btn btn-secondary" onClick={() => void saveDraft()} disabled={busy}>
-            Save draft
-          </button>
-          <button type="button" className="btn btn-primary" onClick={() => void handleSubmit()} disabled={busy}>
-            {submitting
-              ? "Submitting…"
-              : inspection.status === "returned"
-                ? "Resubmit inspection"
-                : "Submit inspection"}
-          </button>
+          {actionButtons()}
         </div>
       </div>
 
@@ -898,11 +869,9 @@ export default function InspectionFormPage() {
                 onChange={(event) => setHeader("shift", event.target.value)}
               />
               <datalist id="shift-options">
-                <option value="A" />
-                <option value="B" />
-                <option value="C" />
-                <option value="Day" />
-                <option value="Night" />
+                {SHIFT_OPTIONS.map((option) => (
+                  <option key={option} value={option} />
+                ))}
               </datalist>
             </div>
             <div>
@@ -950,22 +919,12 @@ export default function InspectionFormPage() {
         </div>
       </section>
 
-      <div className="danger-banner">
-        <strong>DANGER</strong>
-        <span>{template.dangerNotice.replace(/^DANGER\s*—\s*/, "")}</span>
-      </div>
+      <DangerBanner notice={template.dangerNotice} />
 
       {groups.map(([group, sections]) => (
         <section className="form-group" key={group}>
-          <h2 className="group-title">
-            {group === "Troubleshooting reference" ? "Level 1 troubleshooting reference" : group}
-          </h2>
-          {sections.map((section) => (
-            <Fragment key={section.id}>
-              {renderSection(section)}
-              {section.id === "s8" && renderCorrectiveAndSafety()}
-            </Fragment>
-          ))}
+          <h2 className="group-title">{group}</h2>
+          {sections.map((section) => renderSection(section))}
         </section>
       ))}
 
@@ -975,14 +934,7 @@ export default function InspectionFormPage() {
         <Link to="/" className="btn btn-secondary">
           Back to inspections
         </Link>
-        <div className="toolbar-buttons">
-          <button type="button" className="btn btn-secondary" onClick={() => void saveDraft()} disabled={busy}>
-            Save draft
-          </button>
-          <button type="button" className="btn btn-primary" onClick={() => void handleSubmit()} disabled={busy}>
-            {submitting ? "Submitting…" : inspection.status === "returned" ? "Resubmit inspection" : "Submit inspection"}
-          </button>
-        </div>
+        <div className="toolbar-buttons">{actionButtons()}</div>
       </div>
     </div>
   );

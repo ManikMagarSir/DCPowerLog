@@ -1,13 +1,28 @@
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "./auth";
+import { roleLabel } from "./constants";
+import { BrandMark } from "./ui";
 
 type IconName = "grid" | "review" | "list" | "plus" | "book" | "users" | "logout";
+
+type LocationKey = { pathname: string; search: string };
 
 interface NavItemDef {
   to: string;
   label: string;
   icon: IconName;
+  active: (location: LocationKey) => boolean;
 }
+
+const exactPath = (path: string) => (location: LocationKey) => location.pathname === path;
+const pathOrChild = (path: string) => (location: LocationKey) =>
+  location.pathname === path || location.pathname.startsWith(`${path}/`);
+const reviewQueueActive = (location: LocationKey) =>
+  location.pathname === "/inspections" && location.search.includes("status=submitted");
+const inspectionLogActive = (location: LocationKey) =>
+  location.pathname === "/inspections"
+    ? !location.search.includes("status=submitted")
+    : location.pathname.startsWith("/inspections/") && !location.pathname.endsWith("/new");
 
 function Icon({ name }: { name: IconName }) {
   const common = {
@@ -79,16 +94,6 @@ function Icon({ name }: { name: IconName }) {
   }
 }
 
-function BrandMark() {
-  return (
-    <div className="brand-mark" aria-hidden="true">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-        <path d="M13.2 2.5 4.8 13.4h5.4l-1.3 8.1 8.3-11h-5.3z" fill="currentColor" />
-      </svg>
-    </div>
-  );
-}
-
 function initials(name: string): string {
   const parts = name
     .trim()
@@ -99,31 +104,9 @@ function initials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
-function roleLabel(role: string): string {
-  if (role === "admin") return "Admin";
-  if (role === "verifier") return "Verifier";
-  return "Staff";
-}
-
-function isNavActive(item: NavItemDef, location: { pathname: string; search: string }): boolean {
-  const [path, query] = item.to.split("?");
-  if (query) {
-    return location.pathname === path && location.search.includes(query);
-  }
-  if (path === "/") return location.pathname === "/";
-  if (path === "/admin") return location.pathname === "/admin";
-  if (path === "/inspections") {
-    if (location.pathname === "/inspections") {
-      return !location.search.includes("status=submitted");
-    }
-    return location.pathname.startsWith("/inspections/") && !location.pathname.endsWith("/new");
-  }
-  return location.pathname === path || location.pathname.startsWith(`${path}/`);
-}
-
 function NavLinkItem({ item }: { item: NavItemDef }) {
   const location = useLocation();
-  const active = isNavActive(item, location);
+  const active = item.active(location);
   return (
     <Link to={item.to} className={`nav-link${active ? " active" : ""}`} aria-current={active ? "page" : undefined}>
       <Icon name={item.icon} />
@@ -145,13 +128,32 @@ export default function Layout() {
   const canReview = user?.role === "verifier" || user?.role === "admin";
 
   const overview: NavItemDef[] = isAdmin
-    ? [{ to: "/admin", label: "Admin overview", icon: "grid" }]
-    : [{ to: "/", label: "My dashboard", icon: "grid" }];
+    ? [{ to: "/admin", label: "Admin overview", icon: "grid", active: exactPath("/admin") }]
+    : [{ to: "/", label: "My dashboard", icon: "grid", active: exactPath("/") }];
 
   const operations: NavItemDef[] = [
-    ...(canReview ? [{ to: "/inspections?status=submitted", label: "Review queue", icon: "review" as IconName }] : []),
-    { to: "/inspections", label: isAdmin ? "All inspections" : "Inspection log", icon: "list" },
-    { to: "/inspections/new", label: "New inspection", icon: "plus" },
+    ...(canReview
+      ? [
+          {
+            to: "/inspections?status=submitted",
+            label: "Review queue",
+            icon: "review" as IconName,
+            active: reviewQueueActive,
+          },
+        ]
+      : []),
+    {
+      to: "/inspections",
+      label: isAdmin ? "All inspections" : "Inspection log",
+      icon: "list",
+      active: inspectionLogActive,
+    },
+    {
+      to: "/inspections/new",
+      label: "New inspection",
+      icon: "plus",
+      active: exactPath("/inspections/new"),
+    },
   ];
 
   return (
@@ -180,12 +182,26 @@ export default function Layout() {
           {isAdmin && (
             <>
               <div className="nav-label nav-label-spaced">Access</div>
-              <NavLinkItem item={{ to: "/admin/users", label: "Users & accounts", icon: "users" }} />
+              <NavLinkItem
+                item={{
+                  to: "/admin/users",
+                  label: "Users & accounts",
+                  icon: "users",
+                  active: pathOrChild("/admin/users"),
+                }}
+              />
             </>
           )}
 
           <div className="nav-label nav-label-spaced">Guidance</div>
-          <NavLinkItem item={{ to: "/reference", label: "Safety & reference", icon: "book" }} />
+          <NavLinkItem
+            item={{
+              to: "/reference",
+              label: "Safety & reference",
+              icon: "book",
+              active: pathOrChild("/reference"),
+            }}
+          />
         </nav>
 
         <div className="sidebar-footer">
@@ -195,7 +211,9 @@ export default function Layout() {
             </div>
             <div className="user-meta">
               <div className="user-name">{user?.name}</div>
-              <div className={`user-role role-${user?.role ?? "staff"}`}>{roleLabel(user?.role ?? "staff")}</div>
+              <div className={`user-role role-${user?.role ?? "staff"}`}>
+                {roleLabel(user?.role ?? "staff")}
+              </div>
             </div>
           </div>
           <button type="button" className="logout-btn" onClick={() => void handleLogout()}>

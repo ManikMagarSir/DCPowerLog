@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, errorMessage } from "../api";
 import type { Template } from "../types";
-import { ErrorBanner, FullPageLoader, ReferenceTableView } from "../ui";
+import { DangerBanner, ErrorBanner, FullPageLoader, ReferenceTableView, SafetyRules } from "../ui";
 
 export default function ReferencePage() {
   const [template, setTemplate] = useState<Template | null>(null);
@@ -65,22 +65,14 @@ export default function ReferencePage() {
           <h1>{template.title}</h1>
         </div>
 
-        <div className="danger-banner">
-          <strong>DANGER</strong>
-          <span>{template.dangerNotice.replace(/^DANGER\s*—\s*/, "")}</span>
-        </div>
+        <DangerBanner notice={template.dangerNotice} />
 
         <section className="card section-card">
           <div className="section-head">
             <span className="section-number">!</span>
             <h3>Safety rules</h3>
           </div>
-          <ul className="safety-list">
-            {template.safetyRules.map((rule, index) => (
-              <li key={index}>{rule}</li>
-            ))}
-          </ul>
-          <p className="stop-note">{template.safetyStop}</p>
+          <SafetyRules rules={template.safetyRules} stop={template.safetyStop} />
         </section>
 
         {referenceSections.map((section) => (
@@ -95,8 +87,8 @@ export default function ReferencePage() {
 
         <section className="card section-card">
           <div className="section-head">
-            <span className="section-number">11</span>
-            <h3>First-level action &amp; escalation record</h3>
+            <span className="section-number">{template.escalationNumber}</span>
+            <h3>{template.escalationTitle}</h3>
           </div>
           {template.escalationGuidance.map((line, index) => (
             <p key={index} className="guidance-line">

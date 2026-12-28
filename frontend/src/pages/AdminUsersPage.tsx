@@ -2,14 +2,9 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { api, errorMessage } from "../api";
 import { useAuth } from "../auth";
+import { ROLES, roleWithArticle } from "../constants";
 import type { Role, User } from "../types";
 import { ErrorBanner, FullPageLoader, formatDateTime } from "../ui";
-
-const ROLE_HELP: Record<Role, string> = {
-  staff: "Staff — creates and submits own inspections",
-  verifier: "Verifier — can verify or return submitted inspections",
-  admin: "Admin — verifier access and user account management",
-};
 
 interface NewAccountForm {
   name: string;
@@ -134,9 +129,7 @@ export default function AdminUsersPage() {
     try {
       const response = await api.updateUserRole(target.id, role);
       setUsers((current) => current.map((item) => (item.id === target.id ? response.user : item)));
-      setMessage(
-        `${response.user.name} is now ${role === "admin" ? "an Admin" : role === "verifier" ? "a Verifier" : "Staff"}.`,
-      );
+      setMessage(`${response.user.name} is now ${roleWithArticle(role)}.`);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -162,9 +155,9 @@ export default function AdminUsersPage() {
 
       <div className="banner banner-info">
         <div>
-          <strong>Roles:</strong> {ROLE_HELP.staff}. {ROLE_HELP.verifier}. {ROLE_HELP.admin}. Set{" "}
+          <strong>Roles:</strong> {ROLES.map((role) => role.help).join(". ")}. Set{" "}
           <code>ADMIN_USERNAME</code> and <code>ADMIN_PASSWORD</code> in the server settings to create
-          the first Admin. A verifier cannot verify their own inspection.
+          the first Admin. A verifier cannot verify or return their own inspection.
         </div>
       </div>
 
@@ -246,9 +239,11 @@ export default function AdminUsersPage() {
               value={form.role}
               onChange={(event) => setForm({ ...form, role: event.target.value as Role })}
             >
-              <option value="staff">Staff</option>
-              <option value="verifier">Verifier</option>
-              <option value="admin">Admin</option>
+              {ROLES.map((role) => (
+                <option key={role.value} value={role.value}>
+                  {role.label}
+                </option>
+              ))}
             </select>
           </div>
           <div className="field">
@@ -313,9 +308,11 @@ export default function AdminUsersPage() {
                         aria-label={`Role for ${item.name}`}
                         onChange={(event) => void handleRoleChange(item, event.target.value as Role)}
                       >
-                        <option value="staff">Staff</option>
-                        <option value="verifier">Verifier</option>
-                        <option value="admin">Admin</option>
+                        {ROLES.map((role) => (
+                          <option key={role.value} value={role.value}>
+                            {role.label}
+                          </option>
+                        ))}
                       </select>
                     </td>
                     <td className="cell-nowrap">{formatDateTime(item.lastLoginAt)}</td>

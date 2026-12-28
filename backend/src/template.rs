@@ -13,6 +13,8 @@ pub struct Template {
     pub safety_rules: Vec<String>,
     pub safety_stop: String,
     pub approval_note: String,
+    pub escalation_number: String,
+    pub escalation_title: String,
     pub escalation_guidance: Vec<String>,
 }
 
@@ -41,6 +43,7 @@ pub struct TemplateSection {
 pub enum SectionKind {
     Checklist,
     DailyReadings,
+    CorrectiveActions,
     Reference,
 }
 

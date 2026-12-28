@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, errorMessage } from "../api";
 import { useAuth } from "../auth";
+import { SHIFT_OPTIONS } from "../constants";
 import { ErrorBanner, currentLocalTime, todayLocalDate } from "../ui";
 
 export default function NewInspectionPage() {
@@ -98,11 +99,9 @@ export default function NewInspectionPage() {
               onChange={(event) => setShift(event.target.value)}
             />
             <datalist id="shift-options">
-              <option value="A" />
-              <option value="B" />
-              <option value="C" />
-              <option value="Day" />
-              <option value="Night" />
+              {SHIFT_OPTIONS.map((option) => (
+                <option key={option} value={option} />
+              ))}
             </datalist>
           </div>
           <div>

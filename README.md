@@ -10,7 +10,7 @@ The paper form **Main Data Center – Daily Inspection Checklist with Level 1 Tr
 - **Two separate dashboards.** Staff and Verifiers get a personal workspace with their drafts, returned records, sign-offs, recent records, and (for Verifiers) a review queue. Admins get a separate control room with site-wide counts, status overview, team snapshot, review queue, and recent activity.
 - **Full REV. 05 form.** 15 sections, 78 checklist items, 16 daily readings, generator rotation and service tables, corrective actions, safety rules, and the first-level action and escalation record.
 - **Draft and submit.** A staff member can save a draft, submit it, and edit it again if a verifier returns it.
-- **Verify or return.** A Verifier or Admin reviews a submitted record and can verify it or return it with a comment. People cannot verify their own inspection.
+- **Verify or return.** A Verifier or Admin reviews a submitted record and can verify it or return it with a comment. People cannot verify or return their own inspection.
 - **Search and print.** Filter records by date, status, scope, and search text. Open a read-only record and print it.
 - **Users and accounts.** Admin can create accounts, change roles, and set or reset passwords on the Users & accounts screen. The first Admin comes from the `ADMIN_USERNAME` and `ADMIN_PASSWORD` settings.
 - **Reference page.** Safety rules and Level 1 troubleshooting sections 9 and 10 are always available.
@@ -55,7 +55,7 @@ Requirements: Docker Engine with Docker Compose v2.
    ```
 
 2. Open `.env` and set at least:
-   - `ADMIN_PASSWORD` — a strong password for the first Admin account. It must have at least 8 characters. Change the example value before the first start.
+   - `ADMIN_PASSWORD` — a strong password for the first Admin account. It must have at least 8 characters. It is empty in the example file and is required for the first start. The old example placeholder value is rejected at startup.
    - `ADMIN_USERNAME` — the first Admin username. The default is `admin`.
    - `ADMIN_EMAIL` and `ADMIN_NAME` — the first Admin's official email and display name.
 
@@ -77,13 +77,14 @@ The API port `8080` is bound to `127.0.0.1` only. The web app uses `WEB_PORT` (d
 
 | Variable | Purpose |
 |---|---|
+| `APP_ENV` | App mode. Default: `development`. Set to `production` for a live deployment. |
 | `ADMIN_USERNAME` | Username for the first Admin. Default: `admin`. |
-| `ADMIN_PASSWORD` | Password for the first Admin. Required when no usable Admin account exists. Minimum 8 characters. |
+| `ADMIN_PASSWORD` | Password for the first Admin. Required when no usable Admin account exists. Minimum 8 characters. The old example placeholder value is rejected at startup. |
 | `ADMIN_EMAIL` | Official email for the first Admin. Default: `admin@timesglobal.com.np`. |
 | `ADMIN_NAME` | Display name for the first Admin. Default: `Electrical Head`. |
 | `ALLOWED_EMAIL_DOMAIN` | Allowed domain for account emails. Default: `timesglobal.com.np`. |
 | `SESSION_HOURS` | Session length in hours. Default: `12`. |
-| `COOKIE_SECURE` | Set to `true` when the app is served over HTTPS. |
+| `COOKIE_SECURE` | Set to `true` when the app is served over HTTPS. Required when `APP_ENV=production`. |
 | `MONGODB_URI` | MongoDB connection address. Docker Compose sets this for you. |
 | `MONGODB_DB` | Database name. Default: `dcpowerlog`. |
 | `WEB_PORT` | Host port for the web app in Docker Compose. Default: `3000`. |
@@ -100,7 +101,7 @@ The API port `8080` is bound to `127.0.0.1` only. The web app uses `WEB_PORT` (d
 - **Admin** can create accounts, change roles, set or reset passwords, and verify or return inspections.
 - **Verifier** can verify or return submitted inspections.
 - **Staff** can create, edit, and submit their own inspections. Staff can view all records.
-- A verifier cannot verify their own inspection. An Admin cannot change their own role. At least one Admin must remain.
+- A verifier cannot verify or return their own inspection. An Admin cannot change their own role. At least one Admin must remain.
 - A password reset signs that user out of all current sessions. If an Admin changes their own password, their current session stays signed in.
 - Sessions are stored in MongoDB and use an HttpOnly, SameSite=Lax cookie. Session length is set by `SESSION_HOURS` (default 12).
 
@@ -160,7 +161,7 @@ Backend:
 ```bash
 cd backend
 cp ../.env.example ../.env
-# Edit ../.env: set ADMIN_PASSWORD and MONGODB_URI=mongodb://localhost:27017
+# Edit ../.env: set a strong ADMIN_PASSWORD and MONGODB_URI=mongodb://localhost:27017
 cargo run
 ```
 
@@ -183,11 +184,11 @@ cd frontend && npm run typecheck && npm run build
 
 ## Production notes
 
-- Put the web app behind an HTTPS reverse proxy or an internal load balancer. Set `COOKIE_SECURE=true` in production.
+- Put the web app behind an HTTPS reverse proxy or an internal load balancer. Set `APP_ENV=production` and `COOKIE_SECURE=true` in production. The API will not start when `APP_ENV=production` and `COOKIE_SECURE` is not `true`.
 - Do not expose port `8080` (API) to untrusted networks. It is bound to `127.0.0.1` in the Compose file.
 - Use a strong, unique `ADMIN_PASSWORD` for the first Admin, then create separate accounts for each person. Do not share one Admin account.
 - There is no self sign-up. Create every account from **Users & accounts**.
-- The login endpoint has no built-in lockout. Add rate limiting at the reverse proxy if the app is reachable from a wider network.
+- After 10 failed sign-in attempts for one username from one network address in 15 minutes, sign-in is blocked for 15 minutes. Add rate limiting at the reverse proxy too if the app is reachable from a wider network.
 - Limit network access to the server and database. MongoDB has no authentication in the provided Compose file. Use a private Docker network and host firewall, or add MongoDB authentication for a shared host.
 - Review accounts and roles regularly. For a leaver, change the role to Staff and reset the password, or remove the account from MongoDB. Sessions expire after `SESSION_HOURS`.
 - Keep the host, Docker images, and base images up to date. Rebuild after updates.

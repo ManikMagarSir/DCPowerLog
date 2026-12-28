@@ -21,7 +21,7 @@ use crate::models::{
 };
 use crate::state::{now_iso, AppState};
 use crate::template::Template;
-use crate::validation::{count_status, validate_for_submit, validate_header};
+use crate::validation::{count_status, validate_for_submit};
 
 #[derive(Deserialize, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -50,6 +50,21 @@ async fn load(state: &AppState, id: &str) -> Result<Inspection, AppError> {
         .find_one(doc! { "id": id })
         .await?
         .ok_or_else(|| AppError::not_found("Inspection not found."))
+}
+
+async fn apply_status_change(
+    state: &AppState,
+    filter: Document,
+    set: Document,
+) -> Result<Inspection, AppError> {
+    state
+        .inspections()
+        .find_one_and_update(filter, doc! { "$set": set })
+        .return_document(ReturnDocument::After)
+        .await?
+        .ok_or_else(|| {
+            AppError::conflict("This record changed in another window. Reload it and try again.")
+        })
 }
 
 fn normalize_answer(answer: ChecklistAnswer) -> ChecklistAnswer {
@@ -486,38 +501,29 @@ pub async fn submit_inspection(
     }
 
     let now = now_iso();
-    let Some(updated) = state
-        .inspections()
-        .find_one_and_update(
-            doc! {
-                "id": &id,
-                "ownerId": &user.id,
-                "status": { "$in": ["draft", "returned"] },
-                "version": inspection.version,
-            },
-            doc! {
-                "$set": {
-                    "status": "submitted",
-                    "staffName": &user.name,
-                    "submittedAt": &now,
-                    "updatedAt": &now,
-                    "version": inspection.version + 1,
-                    "returnComment": "",
-                    "returnedAt": Bson::Null,
-                    "returnedByName": Bson::Null,
-                    "verifiedAt": Bson::Null,
-                    "verifiedByName": Bson::Null,
-                    "verifiedByEmail": Bson::Null,
-                }
-            },
-        )
-        .return_document(ReturnDocument::After)
-        .await?
-    else {
-        return Err(AppError::conflict(
-            "This record changed in another window. Reload it and try again.",
-        ));
-    };
+    let updated = apply_status_change(
+        &state,
+        doc! {
+            "id": &id,
+            "ownerId": &user.id,
+            "status": { "$in": ["draft", "returned"] },
+            "version": inspection.version,
+        },
+        doc! {
+            "status": "submitted",
+            "staffName": &user.name,
+            "submittedAt": &now,
+            "updatedAt": &now,
+            "version": inspection.version + 1,
+            "returnComment": "",
+            "returnedAt": Bson::Null,
+            "returnedByName": Bson::Null,
+            "verifiedAt": Bson::Null,
+            "verifiedByName": Bson::Null,
+            "verifiedByEmail": Bson::Null,
+        },
+    )
+    .await?;
 
     Ok(Json(json!({ "inspection": updated })))
 }
@@ -543,32 +549,23 @@ pub async fn verify_inspection(
     }
 
     let now = now_iso();
-    let Some(updated) = state
-        .inspections()
-        .find_one_and_update(
-            doc! {
-                "id": &id,
-                "status": "submitted",
-                "version": inspection.version,
-            },
-            doc! {
-                "$set": {
-                    "status": "verified",
-                    "verifiedAt": &now,
-                    "verifiedByName": &user.name,
-                    "verifiedByEmail": &user.email,
-                    "updatedAt": &now,
-                    "version": inspection.version + 1,
-                }
-            },
-        )
-        .return_document(ReturnDocument::After)
-        .await?
-    else {
-        return Err(AppError::conflict(
-            "This record changed in another window. Reload it and try again.",
-        ));
-    };
+    let updated = apply_status_change(
+        &state,
+        doc! {
+            "id": &id,
+            "status": "submitted",
+            "version": inspection.version,
+        },
+        doc! {
+            "status": "verified",
+            "verifiedAt": &now,
+            "verifiedByName": &user.name,
+            "verifiedByEmail": &user.email,
+            "updatedAt": &now,
+            "version": inspection.version + 1,
+        },
+    )
+    .await?;
 
     Ok(Json(json!({ "inspection": updated })))
 }
@@ -591,6 +588,11 @@ pub async fn return_inspection(
     }
 
     let inspection = load(&state, &id).await?;
+    if inspection.owner_id == user.id {
+        return Err(AppError::forbidden(
+            "You cannot return your own inspection. Ask another verifier or admin.",
+        ));
+    }
     if inspection.status != InspectionStatus::Submitted {
         return Err(AppError::conflict(
             "Only submitted inspections can be returned.",
@@ -598,35 +600,26 @@ pub async fn return_inspection(
     }
 
     let now = now_iso();
-    let Some(updated) = state
-        .inspections()
-        .find_one_and_update(
-            doc! {
-                "id": &id,
-                "status": "submitted",
-                "version": inspection.version,
-            },
-            doc! {
-                "$set": {
-                    "status": "returned",
-                    "returnedAt": &now,
-                    "returnedByName": &user.name,
-                    "returnComment": &comment,
-                    "updatedAt": &now,
-                    "version": inspection.version + 1,
-                    "verifiedAt": Bson::Null,
-                    "verifiedByName": Bson::Null,
-                    "verifiedByEmail": Bson::Null,
-                }
-            },
-        )
-        .return_document(ReturnDocument::After)
-        .await?
-    else {
-        return Err(AppError::conflict(
-            "This record changed in another window. Reload it and try again.",
-        ));
-    };
+    let updated = apply_status_change(
+        &state,
+        doc! {
+            "id": &id,
+            "status": "submitted",
+            "version": inspection.version,
+        },
+        doc! {
+            "status": "returned",
+            "returnedAt": &now,
+            "returnedByName": &user.name,
+            "returnComment": &comment,
+            "updatedAt": &now,
+            "version": inspection.version + 1,
+            "verifiedAt": Bson::Null,
+            "verifiedByName": Bson::Null,
+            "verifiedByEmail": Bson::Null,
+        },
+    )
+    .await?;
 
     Ok(Json(json!({ "inspection": updated })))
 }
@@ -638,9 +631,4 @@ fn ensure_verifier(user: &User) -> Result<(), AppError> {
         ));
     }
     Ok(())
-}
-
-#[allow(dead_code)]
-pub fn validate_draft_header(inspection: &Inspection) -> Vec<ValidationIssue> {
-    validate_header(inspection)
 }

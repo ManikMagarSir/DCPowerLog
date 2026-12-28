@@ -57,6 +57,10 @@ impl AppError {
         Self::new(StatusCode::CONFLICT, "CONFLICT", message)
     }
 
+    pub fn too_many_requests(message: impl Into<String>) -> Self {
+        Self::new(StatusCode::TOO_MANY_REQUESTS, "TOO_MANY_REQUESTS", message)
+    }
+
     pub fn validation(details: Vec<ValidationIssue>) -> Self {
         let count = details.len();
         Self {

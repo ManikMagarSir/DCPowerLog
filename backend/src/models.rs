@@ -32,11 +32,37 @@ pub struct User {
     pub username: String,
     pub email: String,
     pub name: String,
-    #[serde(default, skip_serializing)]
+    #[serde(default)]
     pub password_hash: String,
     pub role: Role,
     pub created_at: String,
     pub last_login_at: Option<String>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct PublicUser {
+    pub id: String,
+    pub username: String,
+    pub email: String,
+    pub name: String,
+    pub role: Role,
+    pub created_at: String,
+    pub last_login_at: Option<String>,
+}
+
+impl User {
+    pub fn public(&self) -> PublicUser {
+        PublicUser {
+            id: self.id.clone(),
+            username: self.username.clone(),
+            email: self.email.clone(),
+            name: self.name.clone(),
+            role: self.role,
+            created_at: self.created_at.clone(),
+            last_login_at: self.last_login_at.clone(),
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]

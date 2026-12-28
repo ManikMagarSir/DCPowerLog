@@ -252,8 +252,15 @@
       ]
     },
     {
+      "id": "corrective",
+      "group": "Fire protection & daily readings",
+      "number": "CA",
+      "title": "Corrective actions & safety",
+      "kind": "correctiveActions"
+    },
+    {
       "id": "s9",
-      "group": "Troubleshooting reference",
+      "group": "Level 1 troubleshooting reference",
       "number": "9",
       "title": "Level 1 troubleshooting – electrical supply, generators & UPS",
       "kind": "reference",
@@ -273,7 +280,7 @@
     },
     {
       "id": "s10",
-      "group": "Troubleshooting reference",
+      "group": "Level 1 troubleshooting reference",
       "number": "10",
       "title": "Level 1 troubleshooting – cooling, water & earthing",
       "kind": "reference",
@@ -304,6 +311,8 @@
   ],
   "safetyStop": "STOP: All ACB, MCCB, ATS, manual changeover, generator selector, UPS and downstream breaker operations require prior explicit Electrical Head authorization. No routine or emergency exception.",
   "approvalNote": "Approval before issue: Electrical Head to confirm staff permissions, equipment limits, escalation contacts and switching SOP. General training is not authorization for an individual switching operation.",
+  "escalationNumber": "11",
+  "escalationTitle": "First-level action & escalation record",
   "escalationGuidance": [
     "For every abnormal finding record → assess safety → perform permitted action → verify → report or hand over.",
     "Critical faults are reported immediately, with safe checks performed in parallel where possible. Report unresolved findings to the Electrical Head / Operation Head."

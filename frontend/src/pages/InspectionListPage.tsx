@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, errorMessage } from "../api";
 import { useAuth } from "../auth";
+import { STATUSES } from "../constants";
 import type { InspectionSummary } from "../types";
 import { ErrorBanner, FullPageLoader, StatusBadge, formatDateTime } from "../ui";
 
@@ -134,10 +135,11 @@ export default function InspectionListPage() {
             onChange={(event) => setDraftFilters({ ...draftFilters, status: event.target.value })}
           >
             <option value="">All statuses</option>
-            <option value="draft">Draft</option>
-            <option value="submitted">Submitted</option>
-            <option value="verified">Verified</option>
-            <option value="returned">Returned</option>
+            {STATUSES.map((status) => (
+              <option key={status.value} value={status.value}>
+                {status.label}
+              </option>
+            ))}
           </select>
         </div>
         <div className="filter-field">

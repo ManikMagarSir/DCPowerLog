@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { api, errorMessage } from "./api";
 import { useAuth } from "./auth";
-import { FullPageLoader } from "./ui";
+import { BrandMark, FullPageLoader } from "./ui";
 
 export default function LoginPage() {
   const { user, loading, refresh } = useAuth();
@@ -47,11 +47,7 @@ export default function LoginPage() {
     <div className="login-page">
       <section className="login-brand">
         <div className="login-brand-top">
-          <div className="brand-mark brand-mark-large" aria-hidden="true">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-              <path d="M13.2 2.5 4.8 13.4h5.4l-1.3 8.1 8.3-11h-5.3z" fill="currentColor" />
-            </svg>
-          </div>
+          <BrandMark large />
           <div>
             <div className="brand-name brand-name-light">DCPowerLog</div>
             <div className="brand-sub brand-sub-light">Main Data Center · Daily inspection</div>
