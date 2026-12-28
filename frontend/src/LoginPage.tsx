@@ -56,7 +56,7 @@ export default function LoginPage() {
 
         <div className="login-brand-body">
           <p className="eyebrow">Daily inspection checklist</p>
-          <h1>One controlled record for every shift.</h1>
+          <h1>One Controlled Record for Every Shift.</h1>
           <p className="login-lead">
             Complete the REV. 05 checklist, record readings, and keep Level 1 troubleshooting and
             escalation details in one place.
@@ -77,8 +77,8 @@ export default function LoginPage() {
       <section className="login-panel">
         <div className="login-card">
           <div className="login-card-head">
-            <span className="login-step">Staff sign in</span>
-            <h2>Sign in to your account</h2>
+            <span className="login-step">Staff Sign In</span>
+            <h2>Sign In to Your Account</h2>
             <p>Use the username and password given to you by your Admin.</p>
           </div>
 
@@ -94,16 +94,16 @@ export default function LoginPage() {
             </label>
             <input
               id="login-username"
+              name="username"
               className="input"
               type="text"
               autoComplete="username"
               autoCapitalize="none"
               spellCheck={false}
-              placeholder="e.g. ram.shrestha"
+              placeholder="e.g. ram.shrestha…"
               value={username}
               onChange={(event) => setUsername(event.target.value)}
               required
-              autoFocus
             />
 
             <label className="field-label" htmlFor="login-password">
@@ -111,17 +111,18 @@ export default function LoginPage() {
             </label>
             <input
               id="login-password"
+              name="password"
               className="input"
               type="password"
               autoComplete="current-password"
-              placeholder="Enter your password"
+              placeholder="Enter your password…"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               required
             />
 
             <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
-              {busy ? "Signing in…" : "Sign in"}
+              {busy ? "Signing In…" : "Sign In"}
             </button>
           </form>
 

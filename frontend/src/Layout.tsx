@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "./auth";
 import { roleLabel } from "./constants";
@@ -124,19 +125,30 @@ export default function Layout() {
     navigate("/login", { replace: true });
   }
 
+  const location = useLocation();
+  const navRef = useRef<HTMLElement | null>(null);
   const isAdmin = user?.role === "admin";
   const canReview = user?.role === "verifier" || user?.role === "admin";
 
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav || nav.scrollWidth <= nav.clientWidth) return;
+    const active = nav.querySelector<HTMLElement>(".nav-link.active");
+    if (!active) return;
+    const left = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
+    nav.scrollTo({ left: Math.max(0, left) });
+  }, [location.pathname, location.search, isAdmin, user?.role]);
+
   const overview: NavItemDef[] = isAdmin
-    ? [{ to: "/admin", label: "Admin overview", icon: "grid", active: exactPath("/admin") }]
-    : [{ to: "/", label: "My dashboard", icon: "grid", active: exactPath("/") }];
+    ? [{ to: "/admin", label: "Admin Overview", icon: "grid", active: exactPath("/admin") }]
+    : [{ to: "/", label: "My Dashboard", icon: "grid", active: exactPath("/") }];
 
   const operations: NavItemDef[] = [
     ...(canReview
       ? [
           {
             to: "/inspections?status=submitted",
-            label: "Review queue",
+            label: "Review Queue",
             icon: "review" as IconName,
             active: reviewQueueActive,
           },
@@ -144,13 +156,13 @@ export default function Layout() {
       : []),
     {
       to: "/inspections",
-      label: isAdmin ? "All inspections" : "Inspection log",
+      label: isAdmin ? "All Inspections" : "Inspection Log",
       icon: "list",
       active: inspectionLogActive,
     },
     {
       to: "/inspections/new",
-      label: "New inspection",
+      label: "New Inspection",
       icon: "plus",
       active: exactPath("/inspections/new"),
     },
@@ -158,6 +170,9 @@ export default function Layout() {
 
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#main-content">
+        Skip to main content
+      </a>
       <aside className="sidebar no-print">
         <div className="sidebar-glow" aria-hidden="true" />
         <Link to={isAdmin ? "/admin" : "/"} className="brand">
@@ -168,7 +183,7 @@ export default function Layout() {
           </div>
         </Link>
 
-        <nav className="nav" aria-label="Main">
+        <nav className="nav" aria-label="Main" ref={navRef}>
           <div className="nav-label">{isAdmin ? "Control" : "Personal workspace"}</div>
           {overview.map((item) => (
             <NavLinkItem key={item.to} item={item} />
@@ -185,7 +200,7 @@ export default function Layout() {
               <NavLinkItem
                 item={{
                   to: "/admin/users",
-                  label: "Users & accounts",
+                  label: "Users & Accounts",
                   icon: "users",
                   active: pathOrChild("/admin/users"),
                 }}
@@ -197,7 +212,7 @@ export default function Layout() {
           <NavLinkItem
             item={{
               to: "/reference",
-              label: "Safety & reference",
+              label: "Safety & Reference",
               icon: "book",
               active: pathOrChild("/reference"),
             }}
@@ -216,14 +231,19 @@ export default function Layout() {
               </div>
             </div>
           </div>
-          <button type="button" className="logout-btn" onClick={() => void handleLogout()}>
+          <button
+            type="button"
+            className="logout-btn"
+            aria-label="Sign out"
+            onClick={() => void handleLogout()}
+          >
             <Icon name="logout" />
-            <span>Sign out</span>
+            <span>Sign Out</span>
           </button>
         </div>
       </aside>
 
-      <main className="main">
+      <main className="main" id="main-content" tabIndex={-1}>
         <Outlet />
       </main>
     </div>

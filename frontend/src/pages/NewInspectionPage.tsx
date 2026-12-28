@@ -54,10 +54,10 @@ export default function NewInspectionPage() {
       <div className="page-head">
         <div>
           <Link to="/" className="back-link">
-            ← Back to inspections
+            ← Back to Inspections
           </Link>
           <p className="eyebrow">New record · REV. 05</p>
-          <h1>Start a daily inspection</h1>
+          <h1>Start a Daily Inspection</h1>
           <p className="page-sub">
             Add the shift details first. The full checklist opens next, and you can save a draft at any time.
           </p>
@@ -69,7 +69,7 @@ export default function NewInspectionPage() {
       <form className="card setup-card" onSubmit={handleStart}>
         <div className="section-head">
           <span className="section-number">01</span>
-          <h3>Inspection details</h3>
+          <h2>Inspection Details</h2>
         </div>
 
         <div className="meta-grid header-grid">
@@ -79,6 +79,7 @@ export default function NewInspectionPage() {
             </label>
             <input
               id="new-date"
+              name="date"
               className="input"
               type="date"
               value={date}
@@ -92,9 +93,11 @@ export default function NewInspectionPage() {
             </label>
             <input
               id="new-shift"
+              name="shift"
               className="input"
+              autoComplete="off"
               list="shift-options"
-              placeholder="e.g. A, B, C, or Day"
+              placeholder="e.g. A, B, C, or Day…"
               value={shift}
               onChange={(event) => setShift(event.target.value)}
             />
@@ -108,7 +111,14 @@ export default function NewInspectionPage() {
             <label className="field-label" htmlFor="new-staff">
               Staff name
             </label>
-            <input id="new-staff" className="input" value={user?.name ?? ""} readOnly disabled />
+            <input
+              id="new-staff"
+              name="staffName"
+              className="input"
+              value={user?.name ?? ""}
+              readOnly
+              disabled
+            />
           </div>
           <div>
             <label className="field-label" htmlFor="new-time">
@@ -116,6 +126,7 @@ export default function NewInspectionPage() {
             </label>
             <input
               id="new-time"
+              name="inspectionTime"
               className="input"
               type="time"
               value={inspectionTime}
@@ -129,7 +140,9 @@ export default function NewInspectionPage() {
             </label>
             <input
               id="new-site"
+              name="site"
               className="input"
+              autoComplete="off"
               value={site}
               onChange={(event) => setSite(event.target.value)}
               required
@@ -141,8 +154,10 @@ export default function NewInspectionPage() {
             </label>
             <input
               id="new-handover"
+              name="handedOverTo"
               className="input"
-              placeholder="Name, or N/A"
+              autoComplete="off"
+              placeholder="Name, or N/A…"
               value={handedOverTo}
               onChange={(event) => setHandedOverTo(event.target.value)}
             />
@@ -160,7 +175,7 @@ export default function NewInspectionPage() {
             Cancel
           </Link>
           <button type="submit" className="btn btn-primary" disabled={busy}>
-            {busy ? "Creating draft…" : "Start inspection →"}
+            {busy ? "Creating Draft…" : "Start Inspection →"}
           </button>
         </div>
       </form>

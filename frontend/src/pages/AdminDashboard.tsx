@@ -121,9 +121,11 @@ export default function AdminDashboard() {
   if (error || !data || !data.admin) {
     return (
       <div className="dashboard">
-        <ErrorBanner message={error || "Could not load the admin overview."} />
+        <ErrorBanner
+          message={`${error || "Could not load the admin overview."} Use Try Again or sign in again if the problem continues.`}
+        />
         <button type="button" className="btn btn-secondary" onClick={() => void load()}>
-          Try again
+          Try Again
         </button>
       </div>
     );
@@ -143,17 +145,17 @@ export default function AdminDashboard() {
         <div className="admin-hero-body">
           <div>
             <p className="eyebrow eyebrow-light">Operations overview</p>
-            <h1>Control room</h1>
+            <h1>Control Room</h1>
             <p className="admin-hero-text">
               Watch site records, clear pending sign-offs, and manage team access from one place.
             </p>
           </div>
           <div className="admin-hero-actions">
             <Link to="/inspections?status=submitted" className="btn btn-on-dark btn-lg">
-              Open review queue <span className="btn-count">{data.reviewCount}</span>
+              Open Review Queue <span className="btn-count">{data.reviewCount}</span>
             </Link>
             <Link to="/admin/users" className="btn btn-on-dark-outline btn-lg">
-              Manage users
+              Manage Users
             </Link>
           </div>
         </div>
@@ -188,7 +190,7 @@ export default function AdminDashboard() {
           <div className="panel-head">
             <div>
               <p className="eyebrow">Record health</p>
-              <h2>Status overview</h2>
+              <h2>Status Overview</h2>
             </div>
             <span className="panel-count">{records.total} total</span>
           </div>
@@ -199,10 +201,10 @@ export default function AdminDashboard() {
           <div className="panel-head">
             <div>
               <p className="eyebrow">People</p>
-              <h2>Team snapshot</h2>
+              <h2>Team Snapshot</h2>
             </div>
             <Link to="/admin/users" className="panel-link">
-              Manage accounts →
+              Manage Accounts →
             </Link>
           </div>
           <TeamBreakdown users={users} />
@@ -214,15 +216,15 @@ export default function AdminDashboard() {
           <div className="panel-head">
             <div>
               <p className="eyebrow">Sign-off queue</p>
-              <h2>Awaiting review</h2>
+              <h2>Awaiting Review</h2>
             </div>
             <Link to="/inspections?status=submitted" className="panel-link">
-              View all {data.reviewCount} →
+              View All {data.reviewCount} →
             </Link>
           </div>
           {data.reviewQueue.length === 0 ? (
             <div className="dash-empty dash-empty-compact">
-              <h3>No records are waiting for review.</h3>
+              <h3>No Records Are Waiting for Review.</h3>
               <p>Submitted records from other staff will appear here.</p>
             </div>
           ) : (
@@ -238,15 +240,15 @@ export default function AdminDashboard() {
           <div className="panel-head">
             <div>
               <p className="eyebrow">Site activity</p>
-              <h2>Recently updated</h2>
+              <h2>Recently Updated</h2>
             </div>
             <Link to="/inspections" className="panel-link">
-              All inspections →
+              All Inspections →
             </Link>
           </div>
           {admin.recent.length === 0 ? (
             <div className="dash-empty dash-empty-compact">
-              <h3>No site records yet.</h3>
+              <h3>No Site Records Yet.</h3>
               <p>New inspections from the team will appear here.</p>
             </div>
           ) : (
@@ -268,7 +270,7 @@ export default function AdminDashboard() {
           </p>
         </div>
         <Link to="/inspections/new" className="btn btn-secondary">
-          New inspection
+          New Inspection
         </Link>
       </div>
     </div>

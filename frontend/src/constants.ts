@@ -55,22 +55,22 @@ export const CORRECTIVE_FIELDS: Array<{
   {
     key: "incidents",
     label: "Incidents / alarms / abnormal observations",
-    placeholder: "Record alarms, abnormal readings, or observations. Enter None if none.",
+    placeholder: "Record alarms, abnormal readings, or observations. Enter None if none…",
   },
   {
     key: "actionTaken",
     label: "Action taken / Electrical Head or Operation Head informed",
-    placeholder: "Record the action and who was informed. Enter None if not applicable.",
+    placeholder: "Record the action and who was informed. Enter None if not applicable…",
   },
   {
     key: "pendingMaintenance",
     label: "Pending maintenance / responsible person / target date",
-    placeholder: "Record the pending item, owner, and target date. Enter None if none.",
+    placeholder: "Record the pending item, owner, and target date. Enter None if none…",
   },
   {
     key: "acActions",
     label: "AC unit IDs, filter replacements and water system actions",
-    placeholder: "Record unit IDs and actions. Enter None if not applicable.",
+    placeholder: "Record unit IDs and actions. Enter None if not applicable…",
   },
 ];
 

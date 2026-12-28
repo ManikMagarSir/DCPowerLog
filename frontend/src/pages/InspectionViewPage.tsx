@@ -65,8 +65,9 @@ export default function InspectionViewPage() {
     return (
       <div>
         <ErrorBanner message={loadError || "This inspection could not be loaded."} />
+        <p className="page-sub">Go back to the inspection list and try again.</p>
         <Link to="/" className="btn btn-secondary">
-          Back to inspections
+          Back to Inspections
         </Link>
       </div>
     );
@@ -250,7 +251,7 @@ export default function InspectionViewPage() {
       <section className="print-section" id="corrective-safety" key="corrective-safety">
         <div className="section-head">
           <span className="section-number">CA</span>
-          <h3>Corrective actions &amp; safety</h3>
+          <h3>Corrective Actions &amp; Safety</h3>
         </div>
         <div className="view-kv-grid">
           {CORRECTIVE_FIELDS.map((field) => (
@@ -261,7 +262,7 @@ export default function InspectionViewPage() {
           ))}
         </div>
 
-        <h4 className="subhead">Safety rules</h4>
+        <h4 className="subhead">Safety Rules</h4>
         <SafetyRules rules={template.safetyRules} stop={template.safetyStop} compact />
 
         <div className={`ack-status${inspection?.safetyAck ? " ack-status-ok" : " ack-status-missing"}`}>
@@ -293,7 +294,7 @@ export default function InspectionViewPage() {
           inspection.escalations.map((item, index) => (
             <div className="escalation-view" key={index}>
               <div className="escalation-head">
-                <h4>Escalation record {index + 1}</h4>
+                <h4>Escalation Record {index + 1}</h4>
                 <span className="muted">
                   {inspection.date || "—"} {inspection.inspectionTime || "—"} · {inspection.staffName}
                 </span>
@@ -358,7 +359,7 @@ export default function InspectionViewPage() {
             ← Inspections
           </Link>
           <p className="eyebrow">Inspection record · {inspection.templateRevision}</p>
-          <h1>{inspection.site || "Main Data Center"} daily inspection</h1>
+          <h1>{inspection.site || "Main Data Center"} Daily Inspection</h1>
           <p className="page-sub">
             {inspection.date || "No date"} · {inspection.shift || "No shift"} · {inspection.staffName}
           </p>
@@ -370,7 +371,7 @@ export default function InspectionViewPage() {
           </button>
           {canEdit && (
             <Link to={`/inspections/${inspection.id}/edit`} className="btn btn-primary">
-              {inspection.status === "returned" ? "Edit and resubmit" : "Continue draft"}
+              {inspection.status === "returned" ? "Edit and Resubmit" : "Continue Draft"}
             </Link>
           )}
         </div>
@@ -417,13 +418,13 @@ export default function InspectionViewPage() {
         <section className="card review-panel no-print">
           <div className="review-head">
             <div>
-              <h2>Verifier review</h2>
+              <h2>Verifier Review</h2>
               <p className="muted">
                 Check the record and readings. Verify locks the record. Return sends it back to the staff member with your comment.
               </p>
             </div>
             <button type="button" className="btn btn-success" onClick={() => void handleVerify()} disabled={busy}>
-              {busy ? "Working…" : "Verify inspection"}
+              {busy ? "Working…" : "Verify Inspection"}
             </button>
           </div>
           <div className="review-return">
@@ -432,9 +433,11 @@ export default function InspectionViewPage() {
             </label>
             <textarea
               id="return-comment"
+              name="returnComment"
               className={`input${commentError ? " input-invalid" : ""}`}
               rows={2}
-              placeholder="Tell the staff member what must be corrected."
+              autoComplete="off"
+              placeholder="Tell the staff member what must be corrected…"
               value={comment}
               onChange={(event) => setComment(event.target.value)}
             />
@@ -445,7 +448,7 @@ export default function InspectionViewPage() {
               onClick={() => void handleReturn()}
               disabled={busy}
             >
-              Return for correction
+              Return for Correction
             </button>
           </div>
         </section>
@@ -459,7 +462,7 @@ export default function InspectionViewPage() {
 
         <div className="view-title-block">
           <p className="eyebrow">{inspection.templateRevision} · Controlled site record</p>
-          <h1>{template.title}</h1>
+          <h2>{template.title}</h2>
           <p>{template.subtitle}</p>
         </div>
 
@@ -494,7 +497,8 @@ export default function InspectionViewPage() {
 
         <div className="view-summary-strip">
           <span>
-            <strong>{progress.answered}</strong> of {progress.total} checklist items answered
+            <strong>{progress.answered}</strong> of {progress.total} checklist{" "}
+            {progress.total === 1 ? "item" : "items"} answered
           </span>
           <span>
             <strong>{progress.notOk}</strong> Not OK

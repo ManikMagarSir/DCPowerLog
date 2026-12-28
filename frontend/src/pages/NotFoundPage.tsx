@@ -6,10 +6,10 @@ export default function NotFoundPage() {
       <div className="empty-icon" aria-hidden="true">
         404
       </div>
-      <h2>Page not found</h2>
+      <h1>Page Not Found</h1>
       <p>The page you asked for is not here.</p>
       <Link to="/" className="btn btn-primary">
-        Back to inspections
+        Back to Inspections
       </Link>
     </div>
   );

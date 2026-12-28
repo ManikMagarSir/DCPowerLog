@@ -68,7 +68,7 @@
         { "id": "2b.selectedDg", "label": "Selected DG", "kind": "select", "options": ["DG-A", "DG-B"], "required": true },
         { "id": "2b.lastRotationDate", "label": "Last rotation date", "kind": "date", "required": true },
         { "id": "2b.nextDueDate", "label": "Next due date", "kind": "date", "required": true },
-        { "id": "2b.rotationAuthorization", "label": "Reason / authorization", "kind": "text", "required": false, "placeholder": "Authorization reference or reason" }
+        { "id": "2b.rotationAuthorization", "label": "Reason / authorization", "kind": "text", "required": false, "placeholder": "Authorization reference or reason…" }
       ],
       "items": [
         { "id": "s2b.1", "text": "Verify generator selector position and selected generator (DG-A / DG-B); confirm only one generator is selected." },

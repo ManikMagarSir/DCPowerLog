@@ -92,7 +92,7 @@ export default function InspectionListPage() {
 
   const hasFilters = Boolean(filters.status || filters.from || filters.to || filters.q || filters.mine);
   const isAdmin = user?.role === "admin";
-  const heading = filters.mine ? "My inspections" : isAdmin ? "All inspections" : "Inspection log";
+  const heading = filters.mine ? "My Inspections" : isAdmin ? "All Inspections" : "Inspection Log";
   const subtitle = filters.mine
     ? "Records you started for the Main Data Center. Open one to continue a draft, fix a returned record, or view sign-off."
     : "Main Data Center daily checklist records. Open a record to view, print, verify, or edit a draft.";
@@ -106,7 +106,7 @@ export default function InspectionListPage() {
           <p className="page-sub">{subtitle}</p>
         </div>
         <Link to="/inspections/new" className="btn btn-primary">
-          <span aria-hidden="true">+</span> New inspection
+          <span aria-hidden="true">+</span> New Inspection
         </Link>
       </div>
 
@@ -117,9 +117,12 @@ export default function InspectionListPage() {
           </label>
           <input
             id="filter-q"
+            name="q"
             className="input"
             type="search"
-            placeholder="Staff name, email, site, or shift"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="Staff name, email, site, or shift…"
             value={draftFilters.q}
             onChange={(event) => setDraftFilters({ ...draftFilters, q: event.target.value })}
           />
@@ -130,7 +133,9 @@ export default function InspectionListPage() {
           </label>
           <select
             id="filter-status"
+            name="status"
             className="input"
+            autoComplete="off"
             value={draftFilters.status}
             onChange={(event) => setDraftFilters({ ...draftFilters, status: event.target.value })}
           >
@@ -148,6 +153,7 @@ export default function InspectionListPage() {
           </label>
           <input
             id="filter-from"
+            name="from"
             className="input"
             type="date"
             value={draftFilters.from}
@@ -160,6 +166,7 @@ export default function InspectionListPage() {
           </label>
           <input
             id="filter-to"
+            name="to"
             className="input"
             type="date"
             value={draftFilters.to}
@@ -170,6 +177,7 @@ export default function InspectionListPage() {
           <label className="filter-check">
             <input
               type="checkbox"
+              name="mine"
               checked={draftFilters.mine}
               onChange={(event) => setDraftFilters({ ...draftFilters, mine: event.target.checked })}
             />
@@ -206,7 +214,7 @@ export default function InspectionListPage() {
             <div className="empty-icon" aria-hidden="true">
               ▤
             </div>
-            <h3>{hasFilters ? "No inspections match these filters." : "No inspections yet."}</h3>
+            <h3>{hasFilters ? "No Inspections Match These Filters." : "No Inspections Yet."}</h3>
             <p>
               {hasFilters
                 ? "Clear the filters or try a different date range."
@@ -214,7 +222,7 @@ export default function InspectionListPage() {
             </p>
             {!hasFilters && (
               <Link to="/inspections/new" className="btn btn-primary">
-                Start an inspection
+                Start an Inspection
               </Link>
             )}
           </div>
@@ -238,13 +246,24 @@ export default function InspectionListPage() {
                   <tr
                     key={inspection.id}
                     className="clickable-row"
+                    role="link"
+                    tabIndex={0}
+                    aria-label={`Open inspection for ${inspection.date || "this record"}`}
                     onClick={() => navigate(`/inspections/${inspection.id}`)}
+                    onKeyDown={(event) => {
+                      if (event.target !== event.currentTarget) return;
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        navigate(`/inspections/${inspection.id}`);
+                      }
+                    }}
                   >
                     <td>
                       <Link
                         to={`/inspections/${inspection.id}`}
                         className="row-link"
                         onClick={(event) => event.stopPropagation()}
+                        onKeyDown={(event) => event.stopPropagation()}
                       >
                         {inspection.date || "No date"}
                       </Link>
@@ -259,7 +278,9 @@ export default function InspectionListPage() {
                       <StatusBadge status={inspection.status} />
                     </td>
                     <td>
-                      <div className="cell-main">{inspection.answeredCount} items answered</div>
+                      <div className="cell-main">
+                        {inspection.answeredCount} {inspection.answeredCount === 1 ? "item" : "items"} answered
+                      </div>
                       {inspection.notOkCount > 0 && (
                         <div className="cell-sub cell-warn">{inspection.notOkCount} Not OK</div>
                       )}

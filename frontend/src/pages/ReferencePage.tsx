@@ -32,8 +32,9 @@ export default function ReferencePage() {
     return (
       <div>
         <ErrorBanner message={error || "Could not load the reference."} />
+        <p className="page-sub">Go back to the inspection list and try again.</p>
         <Link to="/" className="btn btn-secondary">
-          Back to inspections
+          Back to Inspections
         </Link>
       </div>
     );
@@ -46,13 +47,13 @@ export default function ReferencePage() {
       <div className="page-head no-print">
         <div>
           <p className="eyebrow">Quick reference · {template.revision}</p>
-          <h1>Safety &amp; Level 1 troubleshooting</h1>
+          <h1>Safety &amp; Level 1 Troubleshooting</h1>
           <p className="page-sub">
             Keep these rules and first-level actions available during every inspection.
           </p>
         </div>
         <button type="button" className="btn btn-secondary" onClick={() => window.print()}>
-          Print reference
+          Print Reference
         </button>
       </div>
 
@@ -62,7 +63,7 @@ export default function ReferencePage() {
             <strong>DATA CENTER / DAILY INSPECTION</strong>
             <span>{template.revision}</span>
           </div>
-          <h1>{template.title}</h1>
+          <p className="print-title">{template.title}</p>
         </div>
 
         <DangerBanner notice={template.dangerNotice} />
@@ -70,7 +71,7 @@ export default function ReferencePage() {
         <section className="card section-card">
           <div className="section-head">
             <span className="section-number">!</span>
-            <h3>Safety rules</h3>
+            <h2>Safety Rules</h2>
           </div>
           <SafetyRules rules={template.safetyRules} stop={template.safetyStop} />
         </section>
@@ -79,7 +80,7 @@ export default function ReferencePage() {
           <section className="card section-card" key={section.id}>
             <div className="section-head">
               <span className="section-number">{section.number}</span>
-              <h3>{section.title}</h3>
+              <h2>{section.title}</h2>
             </div>
             {section.reference && <ReferenceTableView table={section.reference} />}
           </section>
@@ -88,7 +89,7 @@ export default function ReferencePage() {
         <section className="card section-card">
           <div className="section-head">
             <span className="section-number">{template.escalationNumber}</span>
-            <h3>{template.escalationTitle}</h3>
+            <h2>{template.escalationTitle}</h2>
           </div>
           {template.escalationGuidance.map((line, index) => (
             <p key={index} className="guidance-line">

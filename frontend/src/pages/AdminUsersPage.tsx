@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { api, errorMessage } from "../api";
 import { useAuth } from "../auth";
@@ -22,6 +22,8 @@ const EMPTY_FORM: NewAccountForm = {
   password: "",
 };
 
+type FormErrors = Partial<Record<keyof NewAccountForm, string>>;
+
 export default function AdminUsersPage() {
   const { user } = useAuth();
   const [users, setUsers] = useState<User[]>([]);
@@ -31,7 +33,12 @@ export default function AdminUsersPage() {
   const [busyId, setBusyId] = useState("");
 
   const [form, setForm] = useState<NewAccountForm>(EMPTY_FORM);
+  const [formErrors, setFormErrors] = useState<FormErrors>({});
   const [creating, setCreating] = useState(false);
+  const errorRef = useRef<HTMLDivElement | null>(null);
+  const modalRef = useRef<HTMLElement | null>(null);
+  const resetInputRef = useRef<HTMLInputElement | null>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
 
   const [resetTarget, setResetTarget] = useState<User | null>(null);
   const [resetPassword, setResetPassword] = useState("");
@@ -56,15 +63,73 @@ export default function AdminUsersPage() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!resetTarget) return;
+    resetInputRef.current?.focus();
+    return () => {
+      returnFocusRef.current?.focus();
+    };
+  }, [resetTarget]);
+
+  useEffect(() => {
+    if (!resetTarget) return;
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        if (!resetBusy) closeReset();
+        return;
+      }
+      if (event.key !== "Tab" || !modalRef.current) return;
+      const focusable = modalRef.current.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [resetTarget, resetBusy]);
+
   if (user?.role !== "admin") {
     return <Navigate to="/" replace />;
   }
 
+  function clearFormError(field: keyof NewAccountForm) {
+    setFormErrors((current) => {
+      if (!current[field]) return current;
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+  }
+
   async function handleCreate(event: FormEvent) {
     event.preventDefault();
-    setCreating(true);
+    const nextErrors: FormErrors = {};
+    if (!form.name.trim()) nextErrors.name = "Enter the user's full name.";
+    if (!/^[a-zA-Z0-9._-]{3,32}$/.test(form.username.trim())) {
+      nextErrors.username = "Use 3 to 32 letters, numbers, dots, underscores, or hyphens.";
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+      nextErrors.email = "Enter a valid official email address.";
+    }
+    if (form.password.length < 8) nextErrors.password = "Use at least 8 characters.";
+    setFormErrors(nextErrors);
     setError("");
     setMessage("");
+    const firstError = (Object.keys(nextErrors) as (keyof NewAccountForm)[])[0];
+    if (firstError) {
+      document.getElementById(`new-${firstError}`)?.focus();
+      return;
+    }
+    setCreating(true);
     try {
       const response = await api.createUser({
         name: form.name.trim(),
@@ -77,17 +142,29 @@ export default function AdminUsersPage() {
         [...current, response.user].sort((a, b) => a.username.localeCompare(b.username)),
       );
       setForm(EMPTY_FORM);
+      setFormErrors({});
       setMessage(
-        `${response.user.name} can now sign in with the username "${response.user.username}".`,
+        `${response.user.name} can now sign in with the username “${response.user.username}”.`,
       );
     } catch (err) {
-      setError(errorMessage(err));
+      const message = errorMessage(err);
+      setError(message);
+      const lower = message.toLowerCase();
+      const serverErrors: FormErrors = {};
+      if (lower.includes("username")) serverErrors.username = message;
+      if (lower.includes("email")) serverErrors.email = message;
+      if (lower.includes("password")) serverErrors.password = message;
+      if (lower.includes("name")) serverErrors.name = message;
+      setFormErrors(serverErrors);
+      errorRef.current?.focus();
     } finally {
       setCreating(false);
     }
   }
 
   function openReset(target: User) {
+    returnFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setResetTarget(target);
     setResetPassword("");
     setResetError("");
@@ -142,10 +219,10 @@ export default function AdminUsersPage() {
       <div className="page-head">
         <div>
           <Link to="/admin" className="back-link">
-            ← Admin overview
+            ← Admin Overview
           </Link>
           <p className="eyebrow">Administration</p>
-          <h1>Users &amp; accounts</h1>
+          <h1>Users &amp; Accounts</h1>
           <p className="page-sub">
             Create user accounts, assign roles, and set or reset passwords. Staff sign in with their
             username and password.
@@ -161,7 +238,11 @@ export default function AdminUsersPage() {
         </div>
       </div>
 
-      {error && <ErrorBanner message={error} />}
+      {error && (
+        <div ref={errorRef} tabIndex={-1}>
+          <ErrorBanner message={error} />
+        </div>
+      )}
       {message && (
         <div className="banner banner-success" role="status">
           {message}
@@ -172,7 +253,7 @@ export default function AdminUsersPage() {
         <div className="panel-head">
           <div>
             <p className="eyebrow">New account</p>
-            <h2>Create user account</h2>
+            <h2>Create User Account</h2>
           </div>
         </div>
         <p className="account-intro">
@@ -186,14 +267,25 @@ export default function AdminUsersPage() {
             </label>
             <input
               id="new-name"
-              className="input"
+              name="name"
+              className={`input${formErrors.name ? " input-invalid" : ""}`}
               type="text"
-              placeholder="e.g. Ram Bahadur Shrestha"
+              placeholder="e.g. Ram Bahadur Shrestha…"
               autoComplete="off"
+              aria-invalid={formErrors.name ? true : undefined}
+              aria-describedby={formErrors.name ? "new-name-error" : undefined}
               value={form.name}
-              onChange={(event) => setForm({ ...form, name: event.target.value })}
+              onChange={(event) => {
+                setForm({ ...form, name: event.target.value });
+                clearFormError("name");
+              }}
               required
             />
+            {formErrors.name && (
+              <p className="field-error" id="new-name-error">
+                {formErrors.name}
+              </p>
+            )}
           </div>
           <div className="field">
             <label className="field-label" htmlFor="new-username">
@@ -201,18 +293,29 @@ export default function AdminUsersPage() {
             </label>
             <input
               id="new-username"
-              className="input"
+              name="username"
+              className={`input${formErrors.username ? " input-invalid" : ""}`}
               type="text"
-              placeholder="e.g. ram.shrestha"
+              placeholder="e.g. ram.shrestha…"
               autoCapitalize="none"
               autoComplete="off"
               spellCheck={false}
               minLength={3}
               maxLength={32}
+              aria-invalid={formErrors.username ? true : undefined}
+              aria-describedby={formErrors.username ? "new-username-error" : undefined}
               value={form.username}
-              onChange={(event) => setForm({ ...form, username: event.target.value })}
+              onChange={(event) => {
+                setForm({ ...form, username: event.target.value });
+                clearFormError("username");
+              }}
               required
             />
+            {formErrors.username && (
+              <p className="field-error" id="new-username-error">
+                {formErrors.username}
+              </p>
+            )}
           </div>
           <div className="field">
             <label className="field-label" htmlFor="new-email">
@@ -220,14 +323,27 @@ export default function AdminUsersPage() {
             </label>
             <input
               id="new-email"
-              className="input"
+              name="email"
+              className={`input${formErrors.email ? " input-invalid" : ""}`}
               type="email"
-              placeholder="name@timesglobal.com.np"
+              inputMode="email"
+              placeholder="name@timesglobal.com.np…"
               autoComplete="off"
+              spellCheck={false}
+              aria-invalid={formErrors.email ? true : undefined}
+              aria-describedby={formErrors.email ? "new-email-error" : undefined}
               value={form.email}
-              onChange={(event) => setForm({ ...form, email: event.target.value })}
+              onChange={(event) => {
+                setForm({ ...form, email: event.target.value });
+                clearFormError("email");
+              }}
               required
             />
+            {formErrors.email && (
+              <p className="field-error" id="new-email-error">
+                {formErrors.email}
+              </p>
+            )}
           </div>
           <div className="field">
             <label className="field-label" htmlFor="new-role">
@@ -235,7 +351,9 @@ export default function AdminUsersPage() {
             </label>
             <select
               id="new-role"
+              name="role"
               className="input"
+              autoComplete="off"
               value={form.role}
               onChange={(event) => setForm({ ...form, role: event.target.value as Role })}
             >
@@ -252,19 +370,30 @@ export default function AdminUsersPage() {
             </label>
             <input
               id="new-password"
-              className="input"
+              name="newPassword"
+              className={`input${formErrors.password ? " input-invalid" : ""}`}
               type="password"
-              placeholder="At least 8 characters"
+              placeholder="At least 8 characters…"
               autoComplete="new-password"
               minLength={8}
+              aria-invalid={formErrors.password ? true : undefined}
+              aria-describedby={formErrors.password ? "new-password-error" : undefined}
               value={form.password}
-              onChange={(event) => setForm({ ...form, password: event.target.value })}
+              onChange={(event) => {
+                setForm({ ...form, password: event.target.value });
+                clearFormError("password");
+              }}
               required
             />
+            {formErrors.password && (
+              <p className="field-error" id="new-password-error">
+                {formErrors.password}
+              </p>
+            )}
           </div>
           <div className="account-form-actions">
             <button type="submit" className="btn btn-primary" disabled={creating}>
-              {creating ? "Creating…" : "Create account"}
+              {creating ? "Creating…" : "Create Account"}
             </button>
           </div>
         </form>
@@ -322,7 +451,7 @@ export default function AdminUsersPage() {
                         className="btn btn-small btn-secondary"
                         onClick={() => openReset(item)}
                       >
-                        {item.id === user.id ? "Change password" : "Set password"}
+                        {item.id === user.id ? "Change Password" : "Set Password"}
                       </button>
                     </td>
                   </tr>
@@ -340,10 +469,16 @@ export default function AdminUsersPage() {
             if (event.target === event.currentTarget) closeReset();
           }}
         >
-          <section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="reset-title">
+          <section
+            ref={modalRef}
+            className="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reset-title"
+          >
             <p className="eyebrow">Account security</p>
             <h2 id="reset-title">
-              {resetTarget.id === user.id ? "Change your password" : `Set password for ${resetTarget.name}`}
+              {resetTarget.id === user.id ? "Change Your Password" : `Set Password for ${resetTarget.name}`}
             </h2>
             <p className="account-intro">
               Account: <strong>@{resetTarget.username}</strong>. Use at least 8 characters.{" "}
@@ -358,22 +493,23 @@ export default function AdminUsersPage() {
               </label>
               <input
                 id="reset-password"
+                name="newPassword"
+                ref={resetInputRef}
                 className="input"
                 type="password"
                 autoComplete="new-password"
-                placeholder="At least 8 characters"
+                placeholder="At least 8 characters…"
                 minLength={8}
                 value={resetPassword}
                 onChange={(event) => setResetPassword(event.target.value)}
                 required
-                autoFocus
               />
               <div className="modal-actions">
                 <button type="button" className="btn btn-secondary" onClick={closeReset} disabled={resetBusy}>
                   Cancel
                 </button>
                 <button type="submit" className="btn btn-primary" disabled={resetBusy}>
-                  {resetBusy ? "Saving…" : "Save password"}
+                  {resetBusy ? "Saving…" : "Save Password"}
                 </button>
               </div>
             </form>

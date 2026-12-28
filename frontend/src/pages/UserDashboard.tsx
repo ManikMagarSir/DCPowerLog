@@ -47,9 +47,11 @@ export default function UserDashboard() {
   if (error || !data) {
     return (
       <div className="dashboard">
-        <ErrorBanner message={error || "Could not load your dashboard."} />
+        <ErrorBanner
+          message={`${error || "Could not load your dashboard."} Use Try Again or sign in again if the problem continues.`}
+        />
         <button type="button" className="btn btn-secondary" onClick={() => void load()}>
-          Try again
+          Try Again
         </button>
       </div>
     );
@@ -74,10 +76,10 @@ export default function UserDashboard() {
         </div>
         <div className="dash-hero-actions">
           <Link to="/inspections/new" className="btn btn-primary btn-lg">
-            <span aria-hidden="true">+</span> Start inspection
+            <span aria-hidden="true">+</span> Start Inspection
           </Link>
           <Link to="/inspections?mine=true" className="btn btn-secondary btn-lg">
-            My records
+            My Records
           </Link>
         </div>
       </header>
@@ -91,7 +93,7 @@ export default function UserDashboard() {
             Your verifier returned it with a comment.
           </div>
           <Link to="/inspections?mine=true&status=returned" className="btn btn-small btn-on-light">
-            Open returned
+            Open Returned
           </Link>
         </div>
       )}
@@ -114,18 +116,18 @@ export default function UserDashboard() {
           <div className="panel-head">
             <div>
               <p className="eyebrow">Your activity</p>
-              <h2>My recent records</h2>
+              <h2>My Recent Records</h2>
             </div>
             <Link to="/inspections?mine=true" className="panel-link">
-              View all mine →
+              View All Mine →
             </Link>
           </div>
           {data.myRecent.length === 0 ? (
             <div className="dash-empty">
-              <h3>No inspections on your account yet.</h3>
+              <h3>No Inspections on Your Account Yet.</h3>
               <p>Start a new daily checklist for the Main Data Center.</p>
               <Link to="/inspections/new" className="btn btn-primary">
-                Start inspection
+                Start Inspection
               </Link>
             </div>
           ) : (
@@ -143,7 +145,7 @@ export default function UserDashboard() {
               <div className="panel-head">
                 <div>
                   <p className="eyebrow">Sign-off</p>
-                  <h2>Awaiting your review</h2>
+                  <h2>Awaiting Your Review</h2>
                 </div>
                 <span className="queue-count">{data.reviewCount}</span>
               </div>
@@ -158,7 +160,7 @@ export default function UserDashboard() {
               )}
               {data.reviewCount > 0 && (
                 <Link to="/inspections?status=submitted" className="btn btn-secondary btn-block dash-panel-btn">
-                  Open review queue
+                  Open Review Queue
                 </Link>
               )}
             </section>
@@ -168,7 +170,7 @@ export default function UserDashboard() {
             <div className="panel-head">
               <div>
                 <p className="eyebrow">Shortcuts</p>
-                <h2>Quick access</h2>
+                <h2>Quick Access</h2>
               </div>
             </div>
             <div className="quick-links">
@@ -177,7 +179,7 @@ export default function UserDashboard() {
                   +
                 </span>
                 <span>
-                  <strong>New inspection</strong>
+                  <strong>New Inspection</strong>
                   <small>Start today's REV. 05 checklist</small>
                 </span>
               </Link>
@@ -186,7 +188,7 @@ export default function UserDashboard() {
                   ▤
                 </span>
                 <span>
-                  <strong>My records</strong>
+                  <strong>My Records</strong>
                   <small>Drafts, returns, and sign-offs</small>
                 </span>
               </Link>
@@ -195,7 +197,7 @@ export default function UserDashboard() {
                   ?
                 </span>
                 <span>
-                  <strong>Safety &amp; reference</strong>
+                  <strong>Safety &amp; Reference</strong>
                   <small>Rules, reading limits, and Level 1 fixes</small>
                 </span>
               </Link>

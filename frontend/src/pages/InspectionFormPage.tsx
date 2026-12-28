@@ -45,41 +45,84 @@ interface MetaControlProps {
   field: MetaField;
   value: string;
   invalid: boolean;
+  error?: string;
   id?: string;
   ariaLabel?: string;
   onChange: (id: string, value: string) => void;
 }
 
-function MetaControl({ field, value, invalid, id, ariaLabel, onChange }: MetaControlProps) {
+function fieldElementId(field: string): string {
+  if (field.startsWith("answers.")) {
+    const rest = field.slice("answers.".length);
+    if (rest.endsWith(".remarks")) {
+      return `remarks-${rest.slice(0, -".remarks".length)}`;
+    }
+    return `status-${rest}-ok`;
+  }
+  if (field.startsWith("meta.")) return `meta-${field.slice("meta.".length)}`;
+  if (field.startsWith("dailyReadings.")) return `reading-${field.slice("dailyReadings.".length)}`;
+  if (field.startsWith("correctiveActions.")) return `corrective-${field.slice("correctiveActions.".length)}`;
+  if (field.startsWith("escalations.")) {
+    const [, index, key] = field.split(".");
+    return `escalation-${index}-${key}`;
+  }
+  if (field === "safetyAck") return "safety-ack";
+  if (field === "inspectionTime") return "inspection-time";
+  if (field === "date") return "inspection-date";
+  if (field === "shift") return "inspection-shift";
+  if (field === "site") return "inspection-site";
+  if (field === "handedOverTo") return "inspection-handover";
+  if (field === "escalations") return "add-escalation-button";
+  return field;
+}
+
+function MetaControl({ field, value, invalid, error, id, ariaLabel, onChange }: MetaControlProps) {
   const className = `input input-sm${invalid ? " input-invalid" : ""}`;
+  const controlId = id ?? `meta-${field.id}`;
+  const errorId = `${controlId}-error`;
+  const common = {
+    id: controlId,
+    name: field.id,
+    className,
+    value,
+    autoComplete: "off",
+    "aria-label": ariaLabel ?? field.label,
+    "aria-invalid": invalid || undefined,
+    "aria-describedby": error ? errorId : undefined,
+  };
   if (field.kind === "select") {
     return (
-      <select
-        id={id}
-        className={className}
-        value={value}
-        aria-label={ariaLabel ?? field.label}
-        onChange={(event) => onChange(field.id, event.target.value)}
-      >
-        <option value="">Select…</option>
-        {field.options.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
+      <>
+        <select {...common} onChange={(event) => onChange(field.id, event.target.value)}>
+          <option value="">Select…</option>
+          {field.options.map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </select>
+        {error && (
+          <p className="field-error" id={errorId}>
+            {error}
+          </p>
+        )}
+      </>
     );
   }
   return (
-    <input
-      id={id}
-      className={className}
-      type={field.kind === "date" ? "date" : "text"}
-      value={value}
-      aria-label={ariaLabel ?? field.label}
-      placeholder={field.placeholder}
-      onChange={(event) => onChange(field.id, event.target.value)}
-    />
+    <>
+      <input
+        {...common}
+        type={field.kind === "date" ? "date" : "text"}
+        placeholder={field.placeholder}
+        onChange={(event) => onChange(field.id, event.target.value)}
+      />
+      {error && (
+        <p className="field-error" id={errorId}>
+          {error}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -133,8 +176,40 @@ export default function InspectionFormPage() {
       event.preventDefault();
       event.returnValue = "";
     };
+    const clickHandler = (event: MouseEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return;
+      }
+      const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
+      if (!(anchor instanceof HTMLAnchorElement)) return;
+      if (anchor.target === "_blank" || anchor.hasAttribute("download")) return;
+      const url = new URL(anchor.href, window.location.href);
+      if (url.origin !== window.location.origin) return;
+      if (
+        url.pathname === window.location.pathname &&
+        url.search === window.location.search &&
+        url.hash
+      ) {
+        return;
+      }
+      if (!window.confirm("You have unsaved changes. Leave this page without saving?")) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
     window.addEventListener("beforeunload", handler);
-    return () => window.removeEventListener("beforeunload", handler);
+    document.addEventListener("click", clickHandler, true);
+    return () => {
+      window.removeEventListener("beforeunload", handler);
+      document.removeEventListener("click", clickHandler, true);
+    };
   }, [dirty]);
 
   const issueFields = useMemo(() => new Set(issues.map((issue) => issue.field)), [issues]);
@@ -162,8 +237,9 @@ export default function InspectionFormPage() {
     return (
       <div>
         <ErrorBanner message={loadError || "This inspection could not be loaded."} />
+        <p className="page-sub">Go back to the inspection list and try again.</p>
         <Link to="/" className="btn btn-secondary">
-          Back to inspections
+          Back to Inspections
         </Link>
       </div>
     );
@@ -175,6 +251,15 @@ export default function InspectionFormPage() {
   const template: Template = templateState;
   const inspection: Inspection = inspectionState;
   const hasIssue = (field: string) => issueFields.has(field);
+  const issueMessage = (field: string) => issues.find((issue) => issue.field === field)?.message;
+  function focusFirstIssue(list: ValidationIssue[]) {
+    const first = list[0];
+    if (!first) return;
+    const element = document.getElementById(fieldElementId(first.field));
+    if (!(element instanceof HTMLElement)) return;
+    element.focus({ preventScroll: true });
+    element.scrollIntoView({ block: "center" });
+  }
   const busy = saving || submitting;
   const percent = progress.total > 0 ? Math.round((progress.answered / progress.total) * 100) : 0;
 
@@ -239,6 +324,7 @@ export default function InspectionFormPage() {
   }
 
   function removeEscalation(index: number) {
+    if (!window.confirm(`Remove escalation record ${index + 1}? This cannot be undone.`)) return;
     patchInspection((current) => ({
       ...current,
       escalations: current.escalations.filter((_, itemIndex) => itemIndex !== index),
@@ -265,9 +351,11 @@ export default function InspectionFormPage() {
       );
       return response.inspection;
     } catch (err) {
-      setIssues(errorDetails(err));
+      const details = errorDetails(err);
+      setIssues(details);
       setConflict(err instanceof ApiError && err.status === 409);
       setFormError(errorMessage(err));
+      focusFirstIssue(details);
       return null;
     } finally {
       setSaving(false);
@@ -284,10 +372,11 @@ export default function InspectionFormPage() {
       setDirty(false);
       navigate(`/inspections/${response.inspection.id}`, { replace: true });
     } catch (err) {
-      setIssues(errorDetails(err));
+      const details = errorDetails(err);
+      setIssues(details);
       setConflict(err instanceof ApiError && err.status === 409);
       setFormError(errorMessage(err));
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      focusFirstIssue(details);
     } finally {
       setSubmitting(false);
     }
@@ -306,6 +395,7 @@ export default function InspectionFormPage() {
           id={idAttr}
           value={inspection.meta[field.id] ?? ""}
           invalid={hasIssue(`meta.${field.id}`)}
+          error={issueMessage(`meta.${field.id}`)}
           onChange={setMeta}
         />
       </div>
@@ -333,6 +423,7 @@ export default function InspectionFormPage() {
                       field={cell}
                       value={inspection.meta[cell.id] ?? ""}
                       invalid={hasIssue(`meta.${cell.id}`)}
+                      error={issueMessage(`meta.${cell.id}`)}
                       ariaLabel={`${row.label}: ${cell.label}`}
                       onChange={setMeta}
                     />
@@ -394,53 +485,77 @@ export default function InspectionFormPage() {
                       </td>
                       <td>
                         <input
+                          name={`answer-${item.id}-reading`}
                           className="input input-sm"
                           type="text"
+                          autoComplete="off"
                           value={answer.reading}
-                          placeholder="Reading / status"
+                          placeholder="Reading / status…"
                           aria-label={`Reading or status for item ${item.id}`}
                           onChange={(event) => setAnswer(item.id, { reading: event.target.value })}
                         />
                       </td>
                       <td className="center">
-                        <input
-                          type="radio"
-                          className="radio"
-                          name={`status-${item.id}`}
-                          value="ok"
-                          checked={answer.status === "ok"}
-                          aria-label={`OK for item ${item.id}`}
-                          onChange={() => setAnswer(item.id, { status: "ok" })}
-                        />
+                        <label className="radio-target">
+                          <input
+                            id={`status-${item.id}-ok`}
+                            type="radio"
+                            className="radio"
+                            name={`status-${item.id}`}
+                            value="ok"
+                            checked={answer.status === "ok"}
+                            aria-invalid={missingStatus || undefined}
+                            onChange={() => setAnswer(item.id, { status: "ok" })}
+                          />
+                          <span className="sr-only">OK for item {item.id}</span>
+                        </label>
                       </td>
                       <td className="center">
-                        <input
-                          type="radio"
-                          className="radio radio-bad"
-                          name={`status-${item.id}`}
-                          value="not_ok"
-                          checked={answer.status === "not_ok"}
-                          aria-label={`Not OK for item ${item.id}`}
-                          onChange={() => setAnswer(item.id, { status: "not_ok" })}
-                        />
+                        <label className="radio-target">
+                          <input
+                            id={`status-${item.id}-not-ok`}
+                            type="radio"
+                            className="radio radio-bad"
+                            name={`status-${item.id}`}
+                            value="not_ok"
+                            checked={answer.status === "not_ok"}
+                            aria-invalid={missingStatus || undefined}
+                            onChange={() => setAnswer(item.id, { status: "not_ok" })}
+                          />
+                          <span className="sr-only">Not OK for item {item.id}</span>
+                        </label>
                       </td>
                       <td>
                         <textarea
+                          id={`remarks-${item.id}`}
+                          name={`answer-${item.id}-remarks`}
                           className={`input input-sm remarks-input${
                             (answer.status === "not_ok" && !answer.remarks.trim()) || missingRemark
                               ? " input-invalid"
                               : ""
                           }`}
                           rows={2}
+                          autoComplete="off"
+                          aria-invalid={missingRemark || undefined}
+                          aria-describedby={
+                            missingRemark || missingStatus ? `remarks-${item.id}-error` : undefined
+                          }
                           value={answer.remarks}
                           placeholder={
                             answer.status === "not_ok"
-                              ? "Required: remark or action"
-                              : "Remarks / action"
+                              ? "Required: remark or action…"
+                              : "Remarks / action…"
                           }
                           aria-label={`Remarks or action for item ${item.id}`}
                           onChange={(event) => setAnswer(item.id, { remarks: event.target.value })}
                         />
+                        {(missingRemark || missingStatus) && (
+                          <p className="field-error" id={`remarks-${item.id}-error`}>
+                            {missingRemark
+                              ? issueMessage(`answers.${item.id}.remarks`)
+                              : issueMessage(`answers.${item.id}`)}
+                          </p>
+                        )}
                       </td>
                     </tr>
                   );
@@ -463,7 +578,7 @@ export default function InspectionFormPage() {
             <span className="section-number">{section.number}</span>
             <h3>{section.title}</h3>
           </span>
-          <span className="details-hint">Open / close reference table</span>
+          <span className="details-hint">Open / Close Reference Table</span>
         </summary>
         <div className="details-body">
           <ReferenceTableView table={section.reference} />
@@ -493,14 +608,25 @@ export default function InspectionFormPage() {
                     {item.text}
                     <span className="req">*</span>
                   </label>
-                  <input
-                    id={idAttr}
-                    className={`input input-sm${invalid ? " input-invalid" : ""}`}
-                    type="text"
-                    value={inspection.dailyReadings[item.id] ?? ""}
-                    placeholder="Reading"
-                    onChange={(event) => setDaily(item.id, event.target.value)}
-                  />
+                  <div className="reading-field">
+                    <input
+                      id={idAttr}
+                      name={`reading-${item.id}`}
+                      className={`input input-sm${invalid ? " input-invalid" : ""}`}
+                      type="text"
+                      autoComplete="off"
+                      value={inspection.dailyReadings[item.id] ?? ""}
+                      placeholder="Reading…"
+                      aria-invalid={invalid || undefined}
+                      aria-describedby={invalid ? `${idAttr}-error` : undefined}
+                      onChange={(event) => setDaily(item.id, event.target.value)}
+                    />
+                    {invalid && (
+                      <p className="field-error" id={`${idAttr}-error`}>
+                        {issueMessage(`dailyReadings.${item.id}`)}
+                      </p>
+                    )}
+                  </div>
                 </div>
               );
             })}
@@ -516,7 +642,7 @@ export default function InspectionFormPage() {
       <section className="card section-card" id="corrective-safety" key="corrective-safety">
           <div className="section-head">
             <span className="section-number">CA</span>
-            <h3>Corrective actions &amp; safety</h3>
+            <h3>Corrective Actions &amp; Safety</h3>
           </div>
           <p className="section-note">Write None if there is nothing to report for a field.</p>
           <div className="form-grid two">
@@ -531,24 +657,37 @@ export default function InspectionFormPage() {
                   </label>
                   <textarea
                     id={idAttr}
+                    name={field.key}
                     className={`input${invalid ? " input-invalid" : ""}`}
                     rows={3}
+                    autoComplete="off"
                     placeholder={field.placeholder}
+                    aria-invalid={invalid || undefined}
+                    aria-describedby={invalid ? `${idAttr}-error` : undefined}
                     value={inspection.correctiveActions[field.key]}
                     onChange={(event) => setCorrective(field.key, event.target.value)}
                   />
+                  {invalid && (
+                    <p className="field-error" id={`${idAttr}-error`}>
+                      {issueMessage(`correctiveActions.${field.key}`)}
+                    </p>
+                  )}
                 </div>
               );
             })}
           </div>
 
-          <h3 className="subhead">Safety rules</h3>
+          <h3 className="subhead">Safety Rules</h3>
           <SafetyRules rules={template.safetyRules} stop={template.safetyStop} />
 
           <label className={`ack-box${hasIssue("safetyAck") ? " ack-invalid" : ""}`}>
             <input
+              id="safety-ack"
+              name="safetyAck"
               type="checkbox"
               checked={inspection.safetyAck}
+              aria-invalid={hasIssue("safetyAck") || undefined}
+              aria-describedby={hasIssue("safetyAck") ? "safety-ack-error" : undefined}
               onChange={(event) =>
                 patchInspection((current) => ({ ...current, safetyAck: event.target.checked }))
               }
@@ -558,6 +697,11 @@ export default function InspectionFormPage() {
               inspection are correct. <span className="req">*</span>
             </span>
           </label>
+          {hasIssue("safetyAck") && (
+            <p className="field-error" id="safety-ack-error">
+              {issueMessage("safetyAck")}
+            </p>
+          )}
       </section>
     );
   }
@@ -588,9 +732,13 @@ export default function InspectionFormPage() {
         {options.textarea ? (
           <textarea
             id={idAttr}
+            name={idAttr}
             className={`input${invalid ? " input-invalid" : ""}`}
             rows={2}
+            autoComplete="off"
             placeholder={options.placeholder}
+            aria-invalid={invalid || undefined}
+            aria-describedby={invalid ? `${idAttr}-error` : undefined}
             value={item[key]}
             onChange={(event) =>
               updateEscalation(index, { [key]: event.target.value } as Partial<Escalation>)
@@ -599,14 +747,23 @@ export default function InspectionFormPage() {
         ) : (
           <input
             id={idAttr}
+            name={idAttr}
             className={`input${invalid ? " input-invalid" : ""}`}
             type={options.type ?? "text"}
+            autoComplete="off"
             placeholder={options.placeholder}
+            aria-invalid={invalid || undefined}
+            aria-describedby={invalid ? `${idAttr}-error` : undefined}
             value={item[key]}
             onChange={(event) =>
               updateEscalation(index, { [key]: event.target.value } as Partial<Escalation>)
             }
           />
+        )}
+        {invalid && (
+          <p className="field-error" id={`${idAttr}-error`}>
+            {issueMessage(`escalations.${index}.${key}`)}
+          </p>
         )}
         {options.hint && <p className="field-hint">{options.hint}</p>}
       </div>
@@ -624,7 +781,10 @@ export default function InspectionFormPage() {
         {progress.notOk > 0 && inspection.escalations.length === 0 && (
           <div className="banner banner-warn">
             <div>
-              <strong>{progress.notOk} item(s) are marked Not OK.</strong> Add a first-level action and
+              <strong>
+                {progress.notOk} {progress.notOk === 1 ? "item is" : "items are"} marked Not OK.
+              </strong>{" "}
+              Add a first-level action and
               escalation record for every abnormal finding before you submit.
             </div>
           </div>
@@ -634,7 +794,7 @@ export default function InspectionFormPage() {
           <div className="card escalation-card" key={index}>
             <div className="escalation-head">
               <div>
-                <h3>Escalation record {index + 1}</h3>
+                <h3>Escalation Record {index + 1}</h3>
                 <p className="muted">
                   Date / time / staff name: {inspection.date || "—"} {inspection.inspectionTime || "—"} ·{" "}
                   {inspection.staffName}
@@ -645,40 +805,40 @@ export default function InspectionFormPage() {
                 className="btn btn-small btn-ghost-danger"
                 onClick={() => removeEscalation(index)}
               >
-                Remove record
+                Remove Record
               </button>
             </div>
 
             <div className="form-grid two">
               {renderEscalationField(index, "equipmentFault", ESCALATION_LABELS.equipmentFault, {
                 required: true,
-                placeholder: "e.g. UPS B / alarm 042",
+                placeholder: "e.g. UPS B / alarm 042…",
               })}
               {renderEscalationField(index, "notified", ESCALATION_LABELS.notified, {
                 required: true,
-                placeholder: "e.g. 14:35 · A. Sharma · phone",
+                placeholder: "e.g. 14:35 · A. Sharma · phone…",
               })}
               {renderEscalationField(index, "initialReadings", ESCALATION_LABELS.initialReadings, {
                 textarea: true,
                 required: true,
                 spanTwo: true,
-                placeholder: "Record the readings and affected equipment or services.",
+                placeholder: "Record the readings and affected equipment or services…",
               })}
               {renderEscalationField(index, "actionTaken", ESCALATION_LABELS.actionTaken, {
                 textarea: true,
                 required: true,
                 spanTwo: true,
-                placeholder: "Record only actions that are permitted for your role and training.",
+                placeholder: "Record only actions that are permitted for your role and training…",
               })}
               {renderEscalationField(index, "authorization", ESCALATION_LABELS.authorization, {
                 textarea: true,
                 spanTwo: true,
-                placeholder: "Name / time / reference and SOP. Leave blank if not applicable.",
+                placeholder: "Name / time / reference and SOP. Leave blank if not applicable…",
               })}
               {renderEscalationField(index, "postReadings", ESCALATION_LABELS.postReadings, {
                 textarea: true,
                 spanTwo: true,
-                placeholder: "Readings and checks after the action.",
+                placeholder: "Readings and checks after the action…",
               })}
 
               <div>
@@ -687,7 +847,15 @@ export default function InspectionFormPage() {
                 </label>
                 <select
                   id={`escalation-${index}-result`}
+                  name={`escalation-${index}-result`}
                   className={`input${hasIssue(`escalations.${index}.result`) ? " input-invalid" : ""}`}
+                  autoComplete="off"
+                  aria-invalid={hasIssue(`escalations.${index}.result`) || undefined}
+                  aria-describedby={
+                    hasIssue(`escalations.${index}.result`)
+                      ? `escalation-${index}-result-error`
+                      : undefined
+                  }
                   value={item.result}
                   onChange={(event) =>
                     updateEscalation(index, { result: event.target.value as EscalationResult })
@@ -700,24 +868,29 @@ export default function InspectionFormPage() {
                     </option>
                   ))}
                 </select>
+                {hasIssue(`escalations.${index}.result`) && (
+                  <p className="field-error" id={`escalation-${index}-result-error`}>
+                    {issueMessage(`escalations.${index}.result`)}
+                  </p>
+                )}
               </div>
 
               {renderEscalationField(
                 index,
                 "supervisorVerification",
                 ESCALATION_LABELS.supervisorVerification,
-                { placeholder: "Supervisor verification note, if any" },
+                { placeholder: "Supervisor verification note, if any…" },
               )}
 
               {item.result === "unresolved" && (
                 <>
                   {renderEscalationField(index, "ticket", ESCALATION_LABELS.ticket, {
                     required: true,
-                    placeholder: "Ticket number or pending action",
+                    placeholder: "Ticket number or pending action…",
                   })}
                   {renderEscalationField(index, "owner", ESCALATION_LABELS.owner, {
                     required: true,
-                    placeholder: "Responsible person",
+                    placeholder: "Responsible person…",
                   })}
                   {renderEscalationField(index, "targetDate", ESCALATION_LABELS.targetDate, {
                     required: true,
@@ -730,8 +903,13 @@ export default function InspectionFormPage() {
         ))}
 
         <div className="escalation-actions">
-          <button type="button" className="btn btn-secondary" onClick={addEscalation}>
-            + Add escalation record
+          <button
+            type="button"
+            id="add-escalation-button"
+            className="btn btn-secondary"
+            onClick={addEscalation}
+          >
+            + Add Escalation Record
           </button>
           {inspection.escalations.length === 0 && progress.notOk === 0 && (
             <p className="muted">
@@ -748,14 +926,14 @@ export default function InspectionFormPage() {
     return (
       <>
         <button type="button" className="btn btn-secondary" onClick={() => void saveDraft()} disabled={busy}>
-          Save draft
+          Save Draft
         </button>
         <button type="button" className="btn btn-primary" onClick={() => void handleSubmit()} disabled={busy}>
           {submitting
             ? "Submitting…"
             : inspection.status === "returned"
-              ? "Resubmit inspection"
-              : "Submit inspection"}
+              ? "Resubmit Inspection"
+              : "Submit Inspection"}
         </button>
       </>
     );
@@ -771,7 +949,7 @@ export default function InspectionFormPage() {
           <p className="eyebrow">
             Daily inspection · {inspection.templateRevision} {user.role !== "staff" ? "· verifier view" : ""}
           </p>
-          <h1>Daily inspection record</h1>
+          <h1>Daily Inspection Record</h1>
           <p className="page-sub">
             {inspection.site || "Main Data Center"} · {inspection.date || "No date"} · Staff:{" "}
             {inspection.staffName}
@@ -810,7 +988,7 @@ export default function InspectionFormPage() {
                   className="btn btn-secondary btn-small"
                   onClick={() => window.location.reload()}
                 >
-                  Reload record
+                  Reload Record
                 </button>
               )}
             </div>
@@ -824,12 +1002,17 @@ export default function InspectionFormPage() {
             <span style={{ width: `${percent}%` }} />
           </div>
           <span className="progress-text">
-            {progress.answered} / {progress.total} checklist items answered
+            {progress.answered} / {progress.total} checklist {progress.total === 1 ? "item" : "items"}{" "}
+            answered
           </span>
           {progress.notOk > 0 && <span className="pill pill-warn">{progress.notOk} Not OK</span>}
         </div>
         <div className="toolbar-buttons">
-          <span className={`save-state${dirty ? " save-state-dirty" : ""}`}>
+          <span
+            className={`save-state${dirty ? " save-state-dirty" : ""}`}
+            role="status"
+            aria-live="polite"
+          >
             {saving ? "Saving…" : dirty ? "Unsaved changes" : saveMessage || "No unsaved changes"}
           </span>
           {actionButtons()}
@@ -837,11 +1020,11 @@ export default function InspectionFormPage() {
       </div>
 
       <section className="form-group">
-        <h2 className="group-title">Inspection details</h2>
+        <h2 className="group-title">Inspection Details</h2>
         <div className="card section-card">
           <div className="section-head">
             <span className="section-number">ID</span>
-            <h3>Shift and handover details</h3>
+            <h3>Shift and Handover Details</h3>
           </div>
           <div className="meta-grid header-grid">
             <div>
@@ -850,11 +1033,20 @@ export default function InspectionFormPage() {
               </label>
               <input
                 id="inspection-date"
+                name="date"
                 className={`input${hasIssue("date") ? " input-invalid" : ""}`}
                 type="date"
+                autoComplete="off"
+                aria-invalid={hasIssue("date") || undefined}
+                aria-describedby={hasIssue("date") ? "inspection-date-error" : undefined}
                 value={inspection.date}
                 onChange={(event) => setHeader("date", event.target.value)}
               />
+              {hasIssue("date") && (
+                <p className="field-error" id="inspection-date-error">
+                  {issueMessage("date")}
+                </p>
+              )}
             </div>
             <div>
               <label className="field-label" htmlFor="inspection-shift">
@@ -862,12 +1054,21 @@ export default function InspectionFormPage() {
               </label>
               <input
                 id="inspection-shift"
+                name="shift"
                 className={`input${hasIssue("shift") ? " input-invalid" : ""}`}
+                autoComplete="off"
                 list="shift-options"
-                placeholder="e.g. A, B, C, or Day"
+                placeholder="e.g. A, B, C, or Day…"
+                aria-invalid={hasIssue("shift") || undefined}
+                aria-describedby={hasIssue("shift") ? "inspection-shift-error" : undefined}
                 value={inspection.shift}
                 onChange={(event) => setHeader("shift", event.target.value)}
               />
+              {hasIssue("shift") && (
+                <p className="field-error" id="inspection-shift-error">
+                  {issueMessage("shift")}
+                </p>
+              )}
               <datalist id="shift-options">
                 {SHIFT_OPTIONS.map((option) => (
                   <option key={option} value={option} />
@@ -878,7 +1079,14 @@ export default function InspectionFormPage() {
               <label className="field-label" htmlFor="inspection-staff">
                 Staff name
               </label>
-              <input id="inspection-staff" className="input" value={inspection.staffName} readOnly disabled />
+              <input
+                id="inspection-staff"
+                name="staffName"
+                className="input"
+                value={inspection.staffName}
+                readOnly
+                disabled
+              />
             </div>
             <div>
               <label className="field-label" htmlFor="inspection-time">
@@ -886,11 +1094,20 @@ export default function InspectionFormPage() {
               </label>
               <input
                 id="inspection-time"
+                name="inspectionTime"
                 className={`input${hasIssue("inspectionTime") ? " input-invalid" : ""}`}
                 type="time"
+                autoComplete="off"
+                aria-invalid={hasIssue("inspectionTime") || undefined}
+                aria-describedby={hasIssue("inspectionTime") ? "inspection-time-error" : undefined}
                 value={inspection.inspectionTime}
                 onChange={(event) => setHeader("inspectionTime", event.target.value)}
               />
+              {hasIssue("inspectionTime") && (
+                <p className="field-error" id="inspection-time-error">
+                  {issueMessage("inspectionTime")}
+                </p>
+              )}
             </div>
             <div>
               <label className="field-label" htmlFor="inspection-site">
@@ -898,10 +1115,19 @@ export default function InspectionFormPage() {
               </label>
               <input
                 id="inspection-site"
+                name="site"
                 className={`input${hasIssue("site") ? " input-invalid" : ""}`}
+                autoComplete="off"
+                aria-invalid={hasIssue("site") || undefined}
+                aria-describedby={hasIssue("site") ? "inspection-site-error" : undefined}
                 value={inspection.site}
                 onChange={(event) => setHeader("site", event.target.value)}
               />
+              {hasIssue("site") && (
+                <p className="field-error" id="inspection-site-error">
+                  {issueMessage("site")}
+                </p>
+              )}
             </div>
             <div>
               <label className="field-label" htmlFor="inspection-handover">
@@ -909,11 +1135,20 @@ export default function InspectionFormPage() {
               </label>
               <input
                 id="inspection-handover"
+                name="handedOverTo"
                 className={`input${hasIssue("handedOverTo") ? " input-invalid" : ""}`}
-                placeholder="Name, or N/A"
+                autoComplete="off"
+                placeholder="Name, or N/A…"
+                aria-invalid={hasIssue("handedOverTo") || undefined}
+                aria-describedby={hasIssue("handedOverTo") ? "inspection-handover-error" : undefined}
                 value={inspection.handedOverTo}
                 onChange={(event) => setHeader("handedOverTo", event.target.value)}
               />
+              {hasIssue("handedOverTo") && (
+                <p className="field-error" id="inspection-handover-error">
+                  {issueMessage("handedOverTo")}
+                </p>
+              )}
             </div>
           </div>
         </div>
@@ -932,7 +1167,7 @@ export default function InspectionFormPage() {
 
       <div className="bottom-actions no-print">
         <Link to="/" className="btn btn-secondary">
-          Back to inspections
+          Back to Inspections
         </Link>
         <div className="toolbar-buttons">{actionButtons()}</div>
       </div>
